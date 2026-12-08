@@ -1,0 +1,3091 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"/>
+<meta name="theme-color" content="#0f172a"/>
+<title>配速实验室 · 跑步配速与训练策略计算器</title>
+<script>/* 主题预置：渲染前应用，避免闪烁 */ try{ if(localStorage.getItem('pacelab.theme')==='light') document.documentElement.classList.add('theme-light'); }catch(e){}</script>
+<style>
+  :root{
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Cascadia Mono", "Liberation Mono", monospace;
+    /* ── 深色 · 运动手表仪表盘（默认） ── */
+    --bg:#0f172a; --bar:rgba(15,23,42,.95); --frame:rgba(51,65,85,.5);
+    --card:#1e293b; --card-b:rgba(51,65,85,.6); --card-sh:none;
+    --inset:#0f172a; --inset-b:rgba(51,65,85,.55);
+    --track:rgba(15,23,42,.85);
+    --pill:#f8fafc; --pill-t:#0f172a; --pill-sh:0 1px 3px rgba(0,0,0,.45);
+    --btn-acc:#10b981; --on-acc:#04281d; --acc-sh:0 2px 8px rgba(16,185,129,.35);
+    --t1:#f8fafc; --t2:#cbd5e1; --t3:#64748b; --tacc:#34d399; --twarn:#fb923c;
+    --tbl-line:rgba(51,65,85,.35); --tbl-head:#64748b; --row-fin:rgba(16,185,129,.07);
+    --inp:#0f172a; --inp-b:#334155; --inp-t:#f1f5f9; --inp-ph:#334155; --inp-fs:rgba(16,185,129,.15);
+    --ro-bg:rgba(16,185,129,.07); --ro-b:rgba(16,185,129,.45); --ro-t:#6ee7b7;
+    --target-b:rgba(16,185,129,.55); --target-ga:rgba(16,185,129,.09);
+    --badge-bg:rgba(16,185,129,.15); --badge-b:rgba(16,185,129,.4); --badge-t:#34d399;
+    --hero-a:rgba(16,185,129,.1); --hero-b:rgba(16,185,129,.3);
+    --sel-b:#10b981; --sel-t:#34d399; --sel-bg:rgba(16,185,129,.12); --sel-sh:inset 0 0 0 1px rgba(16,185,129,.25);
+    --bartr:rgba(51,65,85,.5);
+    --toast-bg:#1e293b; --toast-b:#475569; --toast-t:#e2e8f0;
+    --range-mid:#334155;
+  }
+  html.theme-light{
+    /* ── 浅色 · 实验室模式 ── */
+    --bg:#f8fafc; --bar:rgba(255,255,255,.95); --frame:rgba(226,232,240,.7);
+    --card:#ffffff; --card-b:#e2e8f0; --card-sh:0 1px 2px rgba(15,23,42,.04);
+    --inset:#f8fafc; --inset-b:#e2e8f0;
+    --track:#e2e8f0;
+    --pill:#ffffff; --pill-t:#334155; --pill-sh:0 1px 3px rgba(15,23,42,.14);
+    --btn-acc:#059669; --on-acc:#ffffff; --acc-sh:0 2px 8px rgba(5,150,105,.4);
+    --t1:#0f172a; --t2:#334155; --t3:#94a3b8; --tacc:#059669; --twarn:#ea580c;
+    --tbl-line:#f1f5f9; --tbl-head:#94a3b8; --row-fin:#ecfdf5;
+    --inp:#ffffff; --inp-b:#e2e8f0; --inp-t:#0f172a; --inp-ph:#cbd5e1; --inp-fs:rgba(16,185,129,.12);
+    --ro-bg:#ecfdf5; --ro-b:#6ee7b7; --ro-t:#047857;
+    --target-b:#6ee7b7; --target-ga:rgba(16,185,129,.06);
+    --badge-bg:#ecfdf5; --badge-b:#a7f3d0; --badge-t:#047857;
+    --hero-a:#ecfdf5; --hero-b:#a7f3d0;
+    --sel-b:#059669; --sel-t:#047857; --sel-bg:#ecfdf5; --sel-sh:0 1px 4px rgba(5,150,105,.18);
+    --bartr:#f1f5f9;
+    --toast-bg:#0f172a; --toast-b:#0f172a; --toast-t:#f8fafc;
+    --range-mid:#e2e8f0;
+  }
+
+  /* ══════════ 基础复位（复刻 Tailwind Preflight，离线不依赖 CDN） ══════════ */
+  *,::before,::after{ box-sizing:border-box; border-width:0; border-style:solid; border-color:var(--card-b); }
+  html{ line-height:1.5; -webkit-text-size-adjust:100%; }
+  h1,h2,h3,h4,h5,h6,p{ margin:0; }
+  svg{ display:block; }
+  ::placeholder{ opacity:1; }
+  body{
+    margin:0; background:var(--bg); color:var(--t1); overflow:hidden;
+    font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"PingFang SC","Microsoft YaHei",sans-serif;
+    user-select:none; -webkit-user-select:none;
+    touch-action: manipulation;
+  }
+  input{ user-select:text; -webkit-user-select:text; margin:0; padding:0; font:inherit; color:inherit; }
+  button{
+    -webkit-tap-highlight-color:transparent;
+    background:transparent; padding:0; border:0; font:inherit; color:inherit;
+    -webkit-appearance:button; appearance:button;
+    transition: transform .1s ease, background-color .15s ease, color .15s ease, border-color .15s ease, box-shadow .15s ease;
+  }
+  button:active{ transform: scale(.95); }
+
+  /* ══════════ 工具类（原 Tailwind v3 精确值，全部离线内联） ══════════ */
+  .hidden{ display:none !important; }
+  .flex{ display:flex; } .grid{ display:grid; } .block{ display:block; }
+  .relative{ position:relative; } .absolute{ position:absolute; } .fixed{ position:fixed; }
+  .inset-x-0{ left:0; right:0; } .bottom-0{ bottom:0; } .top-0{ top:0; } .top-3{ top:.75rem; } .right-3{ right:.75rem; } .left-1\/2{ left:50%; }
+  .z-10{ z-index:10; } .z-20{ z-index:20; } .z-30{ z-index:30; }
+  .flex-col{ flex-direction:column; } .flex-wrap{ flex-wrap:wrap; } .flex-1{ flex:1 1 0%; } .flex-none{ flex:none; } .min-w-0{ min-width:0; }
+  .items-center{ align-items:center; } .items-baseline{ align-items:baseline; } .items-end{ align-items:flex-end; } .items-start{ align-items:flex-start; }
+  .justify-between{ justify-content:space-between; } .justify-center{ justify-content:center; }
+  .gap-0\.5{ gap:.125rem; } .gap-1{ gap:.25rem; } .gap-1\.5{ gap:.375rem; } .gap-2{ gap:.5rem; } .gap-3{ gap:.75rem; } .gap-12{ gap:3rem; } .gap-14{ gap:3.5rem; }
+  .grid-cols-2{ grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .grid-cols-3{ grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .grid-cols-4{ grid-template-columns:repeat(4,minmax(0,1fr)); }
+  .grid-cols-5{ grid-template-columns:repeat(5,minmax(0,1fr)); }
+  .mx-auto{ margin-left:auto; margin-right:auto; }
+  .my-1{ margin-top:.25rem; margin-bottom:.25rem; }
+  .mt-0\.5{ margin-top:.125rem; } .mt-1{ margin-top:.25rem; } .mt-1\.5{ margin-top:.375rem; } .mt-2{ margin-top:.5rem; } .mt-3{ margin-top:.75rem; }
+  .mb-0\.5{ margin-bottom:.125rem; } .mb-1{ margin-bottom:.25rem; } .mb-1\.5{ margin-bottom:.375rem; } .mb-2{ margin-bottom:.5rem; } .mb-2\.5{ margin-bottom:.625rem; } .mb-3{ margin-bottom:.75rem; }
+  .p-1\.5{ padding:.375rem; } .p-2{ padding:.5rem; } .p-3{ padding:.75rem; } .p-3\.5{ padding:.875rem; } .p-4{ padding:1rem; } .p-5{ padding:1.25rem; } .p-6{ padding:1.5rem; }
+  .px-3{ padding-left:.75rem; padding-right:.75rem; } .px-4{ padding-left:1rem; padding-right:1rem; }
+  .py-1\.5{ padding-top:.375rem; padding-bottom:.375rem; } .py-2{ padding-top:.5rem; padding-bottom:.5rem; }
+  .py-2\.5{ padding-top:.625rem; padding-bottom:.625rem; } .py-3{ padding-top:.75rem; padding-bottom:.75rem; }
+  .py-6{ padding-top:1.5rem; padding-bottom:1.5rem; } .py-8{ padding-top:2rem; padding-bottom:2rem; } .pt-3{ padding-top:.75rem; } .pt-4{ padding-top:1rem; }
+  .h-1{ height:.25rem; } .h-2{ height:.5rem; } .h-3\.5{ height:.875rem; } .w-3\.5{ width:.875rem; } .h-4{ height:1rem; } .w-4{ width:1rem; }
+  .h-5{ height:1.25rem; } .w-5{ width:1.25rem; } .h-7{ height:1.75rem; } .w-7{ width:1.75rem; } .w-8{ width:2rem; }
+  .h-9{ height:2.25rem; } .w-9{ width:2.25rem; } .h-10{ height:2.5rem; } .w-10{ width:2.5rem; }
+  .w-full{ width:100%; } .max-w-lg{ max-width:32rem; } .max-w-sm{ max-width:24rem; }
+  .overflow-x-auto{ overflow-x:auto; } .overflow-y-auto{ overflow-y:auto; } .overscroll-contain{ overscroll-behavior:contain; }
+  .space-y-2>*+*{ margin-top:.5rem; } .space-y-2\.5>*+*{ margin-top:.625rem; } .space-y-3\.5>*+*{ margin-top:.875rem; }
+  .opacity-0{ opacity:0; }
+  .-translate-x-1\/2{ transform:translateX(-50%); }
+  .transition-all{ transition-property:all; transition-timing-function:cubic-bezier(.4,0,.2,1); transition-duration:.15s; }
+  .transition-opacity{ transition-property:opacity; transition-timing-function:cubic-bezier(.4,0,.2,1); transition-duration:.15s; }
+  .text-center{ text-align:center; } .text-right{ text-align:right; }
+  .text-\[10px\]{ font-size:10px; } .text-\[11px\]{ font-size:11px; }
+  .text-xs{ font-size:.75rem; line-height:1rem; } .text-sm{ font-size:.875rem; line-height:1.25rem; } .text-base{ font-size:1rem; line-height:1.5rem; }
+  .text-lg{ font-size:1.125rem; line-height:1.75rem; } .text-xl{ font-size:1.25rem; line-height:1.75rem; }
+  .text-3xl{ font-size:1.875rem; line-height:2.25rem; } .text-4xl{ font-size:2.25rem; line-height:2.5rem; } .text-5xl{ font-size:3rem; line-height:1; }
+  .font-mono{ font-family:var(--mono); }
+  .font-medium{ font-weight:500; } .font-semibold{ font-weight:600; } .font-bold{ font-weight:700; }
+  .leading-none{ line-height:1; } .leading-tight{ line-height:1.25; }
+  .text-white{ color:#fff; }
+  .rounded{ border-radius:.25rem; }
+  .rounded-b{ border-bottom-left-radius:.25rem; border-bottom-right-radius:.25rem; }
+  .rounded-b-full{ border-bottom-left-radius:9999px; border-bottom-right-radius:9999px; }
+  .rounded-full{ border-radius:9999px; } .rounded-lg{ border-radius:.5rem; } .rounded-xl{ border-radius:.75rem; } .rounded-2xl{ border-radius:1rem; }
+  .border-b{ border-bottom-width:1px; } .border-t{ border-top-width:1px; } .border-l-4{ border-left-width:4px; }
+  .border-l-emerald-500{ border-left-color:#10b981; } .border-l-sky-500{ border-left-color:#0ea5e9; }
+  .border-l-amber-500{ border-left-color:#f59e0b; } .border-l-orange-500{ border-left-color:#f97316; } .border-l-red-500{ border-left-color:#ef4444; }
+  .bg-emerald-500{ background-color:#10b981; } .bg-orange-400{ background-color:#fb923c; }
+  .bg-emerald-500\/15{ background-color:rgba(16,185,129,.15); } .bg-sky-500\/15{ background-color:rgba(14,165,233,.15); }
+  .bg-amber-500\/15{ background-color:rgba(245,158,11,.15); } .bg-orange-500\/15{ background-color:rgba(249,115,22,.15); } .bg-red-500\/15{ background-color:rgba(239,68,68,.15); }
+  .text-emerald-500{ color:#10b981; } .text-sky-500{ color:#0ea5e9; } .text-amber-500{ color:#f59e0b; } .text-orange-500{ color:#f97316; } .text-red-500{ color:#ef4444; }
+  .bg-gradient-to-br{ background-image:linear-gradient(to bottom right,var(--tw-gradient-stops)); }
+  .from-emerald-400{ --tw-gradient-from:#34d399; --tw-gradient-stops:var(--tw-gradient-from),var(--tw-gradient-to,rgba(52,211,153,0)); }
+  .to-emerald-600{ --tw-gradient-to:#059669; --tw-gradient-stops:var(--tw-gradient-from),#059669; }
+  .shadow-lg{ box-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -4px rgba(0,0,0,.1); }
+  .shadow-emerald-500\/20{ box-shadow:0 10px 15px -3px rgba(16,185,129,.2),0 4px 6px -4px rgba(16,185,129,.2); }
+
+  .app-frame{ height:100vh; height:100dvh; border-inline:1px solid var(--frame); }
+  .tnum{ font-variant-numeric: tabular-nums; }
+  .mono{ font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .t1{ color:var(--t1); } .t2{ color:var(--t2); } .t3{ color:var(--t3); }
+  .tacc{ color:var(--tacc); } .twarn{ color:var(--twarn); }
+  .bar{ background:var(--bar); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); }
+  .inset{ background:var(--inset); border:1px solid var(--inset-b); border-radius:.8rem; }
+
+  /* ---------- 卡片 / 标签 ---------- */
+  .card{ background:var(--card); border:1px solid var(--card-b); border-radius:1rem; box-shadow:var(--card-sh); }
+  .card.target{ border-color:var(--target-b); background:linear-gradient(180deg, var(--target-ga), var(--card) 65%); }
+  .slab{ font-size:.7rem; letter-spacing:.1em; color:var(--t3); font-weight:600; }
+  .tbadge{ font-size:.6rem; padding:.16rem .5rem; border-radius:9999px; background:var(--badge-bg); color:var(--badge-t); border:1px solid var(--badge-b); font-weight:700; letter-spacing:.05em; }
+  .hero{ background:linear-gradient(180deg, var(--hero-a), var(--card)); border:1px solid var(--hero-b); border-radius:1rem; }
+
+  /* ---------- 胶囊 / 分段按钮 ---------- */
+  .segwrap{ background:var(--track); }
+  .seg{ border-radius:.75rem; padding:.6rem .2rem; font-size:.8rem; font-weight:600; color:var(--pill-t); text-align:center; background:var(--pill); border:1px solid var(--pill); line-height:1.1; box-shadow:var(--pill-sh); }
+  .seg.on{ background:var(--btn-acc); color:var(--on-acc); border-color:var(--btn-acc); font-weight:700; box-shadow:var(--acc-sh); }
+  .chip{ border:1px solid var(--inp-b); color:var(--t2); font-weight:600; border-radius:9999px; padding:.32rem .1rem; font-size:.7rem; text-align:center; background:var(--card); }
+  .chip:active{ border-color:var(--sel-b); color:var(--sel-t); }
+  .lane-btn{ border:1px solid var(--inp-b); color:var(--t2); border-radius:.8rem; padding:.42rem 0 .34rem; background:var(--card); display:flex; flex-direction:column; align-items:center; gap:1px; }
+  .lane-btn .ln{ font-size:.76rem; font-weight:700; }
+  .lane-btn .lm{ font-size:.58rem; font-family:var(--mono); opacity:.8; color:var(--t3); }
+  .lane-btn.on{ border-color:var(--sel-b); color:var(--sel-t); background:var(--sel-bg); box-shadow:var(--sel-sh); }
+  .gpill{ border:1px solid var(--inp-b); border-radius:.8rem; padding:.34rem 0 .26rem; background:var(--card); display:flex; flex-direction:column; align-items:center; gap:1px; }
+  .gpill .g1{ font-size:.74rem; font-weight:700; color:var(--t2); }
+  .gpill .g2{ font-size:.56rem; font-family:var(--mono); font-variant-numeric:tabular-nums; color:var(--t3); }
+  .vpill{ border:1px solid var(--inp-b); border-radius:9999px; padding:.4rem .4rem; font-size:.7rem; font-weight:600; color:var(--t2); text-align:center; background:var(--card); }
+  .hbtn{ border:1px solid var(--card-b); background:var(--card); color:var(--t2); border-radius:.8rem; }
+  .hbtn:active{ color:var(--twarn); border-color:var(--twarn); }
+  .acc-btn{ background:var(--btn-acc); color:var(--on-acc); border-radius:.7rem; font-weight:700; box-shadow:var(--acc-sh); }
+
+  /* ---------- Tab4 联动小件 ---------- */
+  .jump-tag{ position:absolute; right:.45rem; top:.3rem; font-size:.55rem; font-weight:600; color:var(--t3); transition:color .15s; }
+  .pred-jump:active .jump-tag{ color:var(--tacc); }
+  .zgo{ border:1px solid var(--inp-b); border-radius:9999px; font-size:.6rem; font-weight:600; padding:.2rem .55rem; color:var(--t2); background:var(--inset); }
+  .zgo:active{ border-color:var(--sel-b); color:var(--sel-t); }
+
+  /* ---------- 「我的方案」抽屉 ---------- */
+  .sheet-ov{ position:fixed; inset:0; z-index:55; background:var(--bg); display:none; flex-direction:column; }
+  .sheet-ov.open{ display:flex; }
+  .fchip{ border:1px solid var(--inp-b); border-radius:9999px; padding:.3rem .5rem; font-size:.68rem; font-weight:600; color:var(--t2); background:var(--card); text-align:center; }
+  .fchip.on{ border-color:var(--btn-acc); color:var(--sel-t); background:var(--sel-bg); }
+  .pln{ background:var(--card); border:1px solid var(--card-b); border-radius:.9rem; padding:.7rem .8rem; }
+  .pln .pname{ font-size:.85rem; font-weight:700; color:var(--t1); word-break:break-all; }
+  .pln .pmeta{ font-size:.62rem; color:var(--t3); margin-top:2px; }
+  .pact{ border:1px solid var(--inp-b); border-radius:.6rem; padding:.3rem .55rem; font-size:.62rem; font-weight:600; color:var(--t2); background:var(--inset); }
+  .pact.warn{ color:var(--twarn); border-color:var(--twarn); }
+  .pact:active{ transform:scale(.92); }
+
+  /* ---------- 训练课编辑 ---------- */
+  .wmini{ border:1px solid var(--inp-b); border-radius:.55rem; padding:.28rem .35rem; font-size:.64rem; font-weight:600; color:var(--t2); background:var(--inset); text-align:center; }
+  .wmini:active{ transform:scale(.92); }
+  .wmini.on{ border-color:var(--btn-acc); color:var(--sel-t); background:var(--sel-bg); }
+  .wnum{ width:100%; background:var(--inp); border:1px solid var(--inp-b); border-radius:.55rem; padding:.34rem .3rem; text-align:center; color:var(--inp-t); font-family:var(--mono); font-variant-numeric:tabular-nums; font-size:.95rem; font-weight:600; outline:none; min-width:0; }
+  .wnum:focus{ border-color:#10b981; }
+  .wnum::placeholder{ color:var(--inp-ph); font-weight:400; }
+  .wlab{ font-size:.6rem; color:var(--t3); font-weight:600; }
+  .wtext{ width:100%; background:var(--inp); border:1px solid var(--inp-b); border-radius:.55rem; padding:.34rem .45rem; color:var(--inp-t); font-size:.72rem; outline:none; min-width:0; }
+  .wtext:focus{ border-color:#10b981; }
+
+  /* ---------- 图片导出预览 ---------- */
+  #imgBox img{ width:100%; height:auto; border-radius:.8rem; display:block; }
+
+  /* ---------- 数字输入 ---------- */
+  input[type=number]::-webkit-outer-spin-button, input[type=number]::-webkit-inner-spin-button{ -webkit-appearance:none; margin:0; }
+  input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
+  .ninp{ width:100%; background:var(--inp); border:1px solid var(--inp-b); border-radius:.8rem; padding:.55rem .2rem; text-align:center; color:var(--inp-t); font-family:var(--mono); font-variant-numeric:tabular-nums; font-size:1.3rem; font-weight:600; outline:none; min-width:0; }
+  .ninp::placeholder{ color:var(--inp-ph); font-weight:400; }
+  .ninp:focus{ border-color:#10b981; box-shadow:0 0 0 3px var(--inp-fs); }
+  .ninp.ro{ background:var(--ro-bg); border-color:var(--ro-b); color:var(--ro-t); }
+  .sep{ color:var(--t3); font-weight:700; font-size:1.05rem; font-family:var(--mono); }
+
+  /* ---------- 表格 ---------- */
+  .tbl{ width:100%; border-collapse:collapse; }
+  .tbl th{ padding:.4rem .4rem .55rem; font-size:.62rem; letter-spacing:.08em; color:var(--tbl-head); font-weight:600; text-align:right; border-bottom:1px solid var(--card-b); white-space:nowrap; }
+  .tbl td{ padding:.55rem .4rem; text-align:right; font-size:.85rem; color:var(--t2); border-bottom:1px solid var(--tbl-line); font-family:var(--mono); font-variant-numeric:tabular-nums; vertical-align:top; }
+  .tbl td:first-child{ text-align:left; font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"PingFang SC","Microsoft YaHei",sans-serif; }
+  .tbl tr:last-child td{ border-bottom:none; }
+  .tbl tr.row-fin td{ background:var(--row-fin); }
+  .tbl tr.row-fin td:first-child{ border-radius:.55rem 0 0 .55rem; }
+  .tbl tr.row-fin td:last-child{ border-radius:0 .55rem .55rem 0; }
+  .unit{ font-size:.6rem; color:var(--t3); }
+  .ptrack{ background:var(--bartr); }
+
+  /* ---------- 策略滑块 ---------- */
+  input[type=range]{ -webkit-appearance:none; appearance:none; width:100%; height:8px; border-radius:9999px; background:linear-gradient(90deg,#10b981 0%,var(--range-mid) 50%,#f97316 100%); outline:none; margin:.6rem 0 .3rem; }
+  input[type=range]::-webkit-slider-thumb{ -webkit-appearance:none; appearance:none; width:26px; height:26px; border-radius:50%; background:#ffffff; border:5px solid #10b981; box-shadow:0 2px 10px rgba(0,0,0,.5); cursor:pointer; }
+  input[type=range]::-moz-range-thumb{ width:24px; height:24px; border-radius:50%; background:#ffffff; border:5px solid #10b981; box-shadow:0 2px 10px rgba(0,0,0,.5); cursor:pointer; }
+
+  /* ---------- 小统计块 ---------- */
+  .stat{ background:var(--inset); border:1px solid var(--inset-b); border-radius:.8rem; padding:.5rem .2rem; text-align:center; }
+  .stat span{ display:block; font-size:.6rem; color:var(--t3); margin-bottom:2px; }
+  .stat b{ font-family:var(--mono); font-variant-numeric:tabular-nums; font-size:.85rem; color:var(--t1); font-weight:600; }
+
+  /* ---------- 训练区间卡片 ---------- */
+  .zdesc{ margin-top:.5rem; padding-top:.5rem; border-top:1px solid var(--tbl-line); font-size:11px; line-height:1.6; color:var(--t3); }
+
+  /* ---------- 配速手环弹窗（默认隐藏，仅 .open 显示，杜绝离线卡死） ---------- */
+  .modal-ov{ position:fixed; inset:0; background:rgba(2,6,23,.68); z-index:50; display:none; align-items:center; justify-content:center; padding:1rem; }
+  .modal-ov.open{ display:flex; }
+  .bcell{ display:flex; justify-content:space-between; align-items:center; gap:.4rem; background:var(--inset); border:1px solid var(--inset-b); border-radius:.6rem; padding:.38rem .6rem; }
+  .bcell span{ font-size:.68rem; color:var(--t3); font-weight:600; }
+  .bcell b{ font-family:var(--mono); font-variant-numeric:tabular-nums; font-size:.78rem; color:var(--t1); font-weight:600; }
+  .bcell .bp{ font-size:.58rem; font-family:var(--mono); font-variant-numeric:tabular-nums; color:var(--t3); font-weight:400; flex:1; text-align:center; }
+  .bcell.bfin{ background:var(--row-fin); border-color:var(--sel-b); }
+  .bcell.bfin b{ color:var(--tacc); }
+
+  /* ---------- Toast ---------- */
+  #toast{ position:fixed; left:50%; bottom:7rem; transform:translate(-50%,10px); background:var(--toast-bg); border:1px solid var(--toast-b); color:var(--toast-t); font-size:.8rem; padding:.55rem 1.15rem; border-radius:9999px; box-shadow:0 10px 28px rgba(0,0,0,.4); opacity:0; pointer-events:none; transition:opacity .25s ease, transform .25s ease; z-index:60; white-space:nowrap; }
+  #toast.show{ opacity:1; transform:translate(-50%,0); }
+
+  /* ---------- 滚动条 ---------- */
+  #main::-webkit-scrollbar{ width:4px; }
+  #main::-webkit-scrollbar-thumb{ background:var(--card-b); border-radius:9999px; }
+
+  /* ---------- Tab 导航 ---------- */
+  .tab-btn{ color:var(--t3); }
+  .tab-btn.tab-on{ color:var(--tacc); }
+</style>
+</head>
+<body>
+<div class="app-frame relative mx-auto flex max-w-lg flex-col">
+
+  <!-- ═══════════════ 顶部标题栏 ═══════════════ -->
+  <header class="bar z-20 flex-none border-b px-4 py-3" style="border-color:var(--card-b); padding-top:max(0.75rem, env(safe-area-inset-top))">
+    <div class="flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 to-emerald-600 shadow-lg shadow-emerald-500/20">
+          <svg class="h-5 w-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/></svg>
+        </div>
+        <h1 class="text-base font-bold leading-tight t1">配速实验室</h1>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btnPlans" type="button" class="hbtn flex items-center gap-1.5 px-3 py-2 text-xs font-medium" aria-label="我的方案">
+          <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
+          <span>我的方案</span>
+        </button>
+        <button id="btnTheme" type="button" class="hbtn flex h-9 w-9 items-center justify-center" aria-label="切换主题">
+          <svg id="icoSun" class="hidden" style="width:1.1rem;height:1.1rem" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+          <svg id="icoMoon" style="width:1.1rem;height:1.1rem" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        </button>
+        <button id="btnReset" type="button" class="hbtn flex items-center gap-1.5 px-3 py-2 text-xs font-medium">
+          <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+          <span>一键重置</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ═══════════════ 可滚动内容区 ═══════════════ -->
+  <main id="main" class="flex-1 overflow-y-auto overscroll-contain px-4 pt-4" style="padding-bottom:calc(6rem + env(safe-area-inset-bottom))">
+
+    <!-- ══════ Tab 1 · 三向全能换算 ══════ -->
+    <section id="tab1" class="tab-panel space-y-3.5">
+
+      <!-- 模式切换 -->
+      <div id="modeSeg" class="segwrap grid grid-cols-3 gap-1.5 rounded-2xl p-1.5">
+        <button type="button" class="seg on" data-mode="pace">算配速</button>
+        <button type="button" class="seg" data-mode="time">算完赛时间</button>
+        <button type="button" class="seg" data-mode="dist">算跑步距离</button>
+      </div>
+
+      <!-- 距离输入区 -->
+      <div id="secDist" class="card p-4 transition-all">
+        <div class="mb-2.5 flex items-center justify-between">
+          <span class="slab">距离</span>
+          <span class="tbadge hidden">⚡ 计算目标</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <input id="inDist" class="ninp" type="number" inputmode="decimal" step="0.001" min="0" placeholder="0.000"/>
+          <span class="w-9 text-right text-sm font-medium t3">km</span>
+        </div>
+        <div id="distChips" class="mt-3 grid grid-cols-4 gap-1.5">
+          <button type="button" class="chip" data-km="0.4">0.4km</button>
+          <button type="button" class="chip" data-km="0.8">0.8km</button>
+          <button type="button" class="chip" data-km="1">1km</button>
+          <button type="button" class="chip" data-km="3">3km</button>
+          <button type="button" class="chip" data-km="5">5km</button>
+          <button type="button" class="chip" data-km="10">10km</button>
+          <button type="button" class="chip" data-km="21.0975">半马</button>
+          <button type="button" class="chip" data-km="42.195">全马</button>
+        </div>
+        <div id="hintDist" class="mt-2 hidden text-center text-[11px] twarn"></div>
+      </div>
+
+      <!-- 时间输入区 -->
+      <div id="secTime" class="card p-4 transition-all">
+        <div class="mb-2.5 flex items-center justify-between">
+          <span class="slab">时间</span>
+          <span class="tbadge hidden">⚡ 计算目标</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <input id="tH" class="ninp" type="number" inputmode="numeric" min="0" placeholder="0"/>
+          <span class="sep">:</span>
+          <input id="tM" class="ninp" type="number" inputmode="numeric" min="0" placeholder="0"/>
+          <span class="sep">:</span>
+          <input id="tS" class="ninp" type="number" inputmode="numeric" min="0" placeholder="0"/>
+        </div>
+        <div class="mt-1.5 flex justify-center gap-12 text-[10px] t3"><span>时</span><span>分</span><span>秒</span></div>
+        <div id="hintTime" class="mt-2 hidden text-center text-[11px] twarn"></div>
+      </div>
+
+      <!-- 配速输入区 -->
+      <div id="secPace" class="card p-4 transition-all">
+        <div class="mb-2.5 flex items-center justify-between">
+          <span class="slab">配速</span>
+          <span class="tbadge hidden">⚡ 计算目标</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <input id="pMin" class="ninp" type="number" inputmode="numeric" min="0" placeholder="0"/>
+          <span class="sep">′</span>
+          <input id="pSec" class="ninp" type="number" inputmode="decimal" step="0.1" min="0" placeholder="0"/>
+          <span class="sep">″</span>
+          <span class="w-10 text-right text-sm font-medium t3">/km</span>
+        </div>
+        <div class="mt-1.5 flex justify-center gap-14 text-[10px] t3"><span>分</span><span>秒</span></div>
+        <div id="hintPace" class="mt-2 hidden text-center text-[11px] twarn"></div>
+      </div>
+
+      <!-- 衍生指标 4 宫格 -->
+      <div class="grid grid-cols-2 gap-2">
+        <div class="card p-3.5">
+          <div class="mb-1 text-[11px] font-medium t3">时速</div>
+          <div class="flex items-baseline gap-1"><span id="dSpeed" class="text-xl font-bold font-mono tnum tacc">--</span><span class="text-xs t3">km/h</span></div>
+        </div>
+        <div class="card p-3.5">
+          <div class="mb-1 text-[11px] font-medium t3">英里配速</div>
+          <div class="flex items-baseline gap-1"><span id="dMile" class="text-xl font-bold font-mono tnum tacc">--</span><span class="text-xs t3">/mile</span></div>
+        </div>
+        <div class="card p-3.5">
+          <div class="mb-1 text-[11px] font-medium t3">100米用时</div>
+          <div class="flex items-baseline gap-1"><span id="d100" class="text-xl font-bold font-mono tnum tacc">--</span><span class="text-xs t3">s</span></div>
+        </div>
+        <div class="card p-3.5">
+          <div class="mb-1 text-[11px] font-medium t3">400米用时</div>
+          <div class="flex items-baseline gap-1"><span id="d400" class="text-xl font-bold font-mono tnum tacc">--</span><span class="text-xs t3">min:s</span></div>
+          <div id="d400x" class="mt-0.5 hidden text-[10px] tacc mono"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════ Tab 2 · 田径场刷圈计算器 ══════ -->
+    <section id="tab2" class="tab-panel hidden space-y-3.5">
+
+      <!-- 配速源（与换算页联动） -->
+      <div class="card p-4">
+        <div class="mb-2.5 flex items-center justify-between">
+          <span class="slab">目标配速</span>
+          <span id="t2Src" class="text-[10px] t3"></span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <input id="pMin2" class="ninp" type="number" inputmode="numeric" min="0" placeholder="0"/>
+          <span class="sep">′</span>
+          <input id="pSec2" class="ninp" type="number" inputmode="decimal" step="0.1" min="0" placeholder="0"/>
+          <span class="sep">″</span>
+          <span class="w-10 text-right text-sm font-medium t3">/km</span>
+        </div>
+        <div class="mt-1.5 flex justify-center gap-14 text-[10px] t3"><span>分</span><span>秒</span></div>
+        <div class="mt-3 grid grid-cols-2 gap-2">
+          <div class="inset flex items-center justify-between px-3 py-2">
+            <span class="text-[11px] t3">时速</span>
+            <span id="t2Speed" class="mono text-sm font-bold tacc">--</span>
+          </div>
+          <div class="inset flex items-center justify-between px-3 py-2">
+            <span class="text-[11px] t3">单圈用时</span>
+            <span id="t2LapTime" class="mono text-sm font-bold tacc">--</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 道次选择 -->
+      <div class="card p-4">
+        <div class="mb-2.5 slab">跑道道次 · WA 标准（1.22m 道宽 + 0.20m 实测线）</div>
+        <div id="trackSpecSeg" class="segwrap mb-2.5 grid grid-cols-2 gap-1.5 rounded-2xl p-1.5">
+          <button type="button" class="seg on" data-base="400">400m 标准场 (8道)</button>
+          <button type="button" class="seg" data-base="300">300m 操场 (6道)</button>
+        </div>
+        <div id="laneGrid" class="grid grid-cols-4 gap-1.5"></div>
+      </div>
+
+      <!-- 双模式切换 -->
+      <div id="trackSeg" class="segwrap grid grid-cols-2 gap-1.5 rounded-2xl p-1.5">
+        <button type="button" class="seg on" data-tm="laps">按整圈卡表</button>
+        <button type="button" class="seg" data-tm="dist">按标准距离折算</button>
+      </div>
+
+      <!-- 速查表 -->
+      <div class="card p-4">
+        <div class="mb-2 slab"><span id="t2TitleTxt">第1道 · 400.0 m/圈</span></div>
+        <div id="t2TableWrap" class="overflow-x-auto"></div>
+      </div>
+    </section>
+
+    <!-- ══════ Tab 3 · 路跑分段配速表（负分割策略） ══════ -->
+    <section id="tab3" class="tab-panel hidden space-y-3.5">
+
+      <!-- 比赛项目 -->
+      <div id="raceSeg" class="segwrap grid grid-cols-3 gap-1.5 rounded-2xl p-1.5">
+        <button type="button" class="seg" data-race="10k">10公里</button>
+        <button type="button" class="seg" data-race="half">半马</button>
+        <button type="button" class="seg on" data-race="full">全马</button>
+      </div>
+
+      <!-- 目标完赛时间 -->
+      <div class="card p-4">
+        <div class="mb-2.5 flex items-center justify-between">
+          <span class="slab">目标完赛时间</span>
+          <span class="text-[11px] t3">平均配速 <b id="t3Avg" class="mono font-bold tacc">--</b> /km</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <input id="gH" class="ninp" type="number" inputmode="numeric" min="0" placeholder="0"/>
+          <span class="sep">:</span>
+          <input id="gM" class="ninp" type="number" inputmode="numeric" min="0" placeholder="0"/>
+          <span class="sep">:</span>
+          <input id="gS" class="ninp" type="number" inputmode="numeric" min="0" placeholder="0"/>
+        </div>
+        <div class="mt-1.5 flex justify-center gap-12 text-[10px] t3"><span>时</span><span>分</span><span>秒</span></div>
+        <div id="goalChips" class="mt-3 grid grid-cols-4 gap-1.5"></div>
+      </div>
+
+      <!-- 配速策略滑块 -->
+      <div class="card p-4">
+        <div class="slab">配速策略</div>
+        <div class="mt-1 flex items-baseline gap-2">
+          <span id="strVal" class="text-3xl font-bold font-mono tnum t1">0.0%</span>
+          <span id="strLabel" class="text-xs t3">匀速巡航 · 全程等速</span>
+        </div>
+        <input id="strSlider" type="range" min="-5" max="5" step="0.5" value="0"/>
+        <div class="flex justify-between text-[10px] t3"><span>-5% 负分割</span><span>0 匀速</span><span>+5% 正分割</span></div>
+        <div class="mt-3 grid grid-cols-3 gap-2">
+          <div class="stat"><span>前半程</span><b id="t3First">--</b></div>
+          <div class="stat"><span>后半程</span><b id="t3Second">--</b></div>
+          <div class="stat"><span>净值差</span><b id="t3Diff">--</b></div>
+        </div>
+      </div>
+
+      <!-- 分段计时表 -->
+      <div class="card p-4">
+        <div class="mb-2 flex items-center justify-between">
+          <span class="slab">分段计时表</span>
+          <div class="flex gap-2">
+            <button id="btnRaceImg" type="button" class="hbtn px-3 py-1.5 text-xs" aria-label="导出比赛配速卡图片">🖼 比赛卡</button>
+            <button id="btnBand" type="button" class="acc-btn px-3 py-1.5 text-xs">📋 生成配速手环</button>
+          </div>
+        </div>
+        <div id="t3TableWrap" class="overflow-x-auto"></div>
+      </div>
+    </section>
+
+    <!-- ══════ Tab 4 · 训练区间（VDOT 推导） ══════ -->
+    <section id="tab4" class="tab-panel hidden space-y-3.5">
+
+      <!-- 子视图切换：训练配速 / 训练课 -->
+      <div id="vSubSeg" class="segwrap grid grid-cols-2 gap-1.5 rounded-2xl p-1.5">
+        <button type="button" class="seg on" data-vsub="pace">训练配速</button>
+        <button type="button" class="seg" data-vsub="wo">训练课</button>
+      </div>
+
+      <div id="vPaceView" class="space-y-3.5">
+
+      <!-- 近期比赛项目 -->
+      <div id="vRaceSeg" class="segwrap grid grid-cols-3 gap-1.5 rounded-2xl p-1.5">
+        <button type="button" class="seg" data-vrace="1500">1500m</button>
+        <button type="button" class="seg" data-vrace="3000">3000m</button>
+        <button type="button" class="seg" data-vrace="5k">5km</button>
+        <button type="button" class="seg on" data-vrace="10k">10km</button>
+        <button type="button" class="seg" data-vrace="half">半马</button>
+        <button type="button" class="seg" data-vrace="full">全马</button>
+      </div>
+
+      <!-- 比赛用时 -->
+      <div class="card p-4">
+        <div class="mb-2.5 slab">近期全力比赛用时</div>
+        <div class="flex items-center gap-1.5">
+          <input id="vH" class="ninp" type="number" inputmode="numeric" min="0" placeholder="0"/>
+          <span class="sep">:</span>
+          <input id="vM" class="ninp" type="number" inputmode="numeric" min="0" placeholder="0"/>
+          <span class="sep">:</span>
+          <input id="vS" class="ninp" type="number" inputmode="numeric" min="0" placeholder="0"/>
+        </div>
+        <div class="mt-1.5 flex justify-center gap-12 text-[10px] t3"><span>时</span><span>分</span><span>秒</span></div>
+        <div id="vChips" class="mt-3 grid grid-cols-4 gap-1.5"></div>
+      </div>
+
+      <!-- VDOT 跑力指数 -->
+      <div class="hero p-5 text-center">
+        <div class="text-[11px] font-semibold t3" style="letter-spacing:.25em">VDOT 跑力指数</div>
+        <div id="vdotVal" class="my-1 text-5xl font-bold font-mono tnum tacc">--</div>
+        <div id="vdotRef" class="text-[11px] t3">请输入比赛成绩</div>
+        <div id="vdotWarn" class="mt-1.5 hidden text-[10px] twarn">已超出 Daniels 常规表范围（VDOT 30–85），结果仅供参考</div>
+      </div>
+
+      <!-- 理论等效成绩（10K/半马/全马可点击 → 载入 Tab 3 排策略） -->
+      <div>
+        <div class="mb-2 slab">理论等效成绩</div>
+        <div class="grid grid-cols-2 gap-2">
+          <div class="card p-3 text-center">
+            <div class="mb-0.5 text-[11px] t3">5K</div>
+            <div id="pred-5k" class="text-lg font-bold font-mono tnum t1">--</div>
+            <div id="pred-5k-p" class="text-[10px] t3 mono">--</div>
+          </div>
+          <button type="button" class="pred-jump card relative w-full p-3 text-center" data-pk="10k">
+            <span class="jump-tag">↗ 排策略</span>
+            <div class="mb-0.5 text-[11px] t3">10K</div>
+            <div id="pred-10k" class="text-lg font-bold font-mono tnum t1">--</div>
+            <div id="pred-10k-p" class="text-[10px] t3 mono">--</div>
+          </button>
+          <button type="button" class="pred-jump card relative w-full p-3 text-center" data-pk="half">
+            <span class="jump-tag">↗ 排策略</span>
+            <div class="mb-0.5 text-[11px] t3">半马</div>
+            <div id="pred-half" class="text-lg font-bold font-mono tnum t1">--</div>
+            <div id="pred-half-p" class="text-[10px] t3 mono">--</div>
+          </button>
+          <button type="button" class="pred-jump card relative w-full p-3 text-center" data-pk="full">
+            <span class="jump-tag">↗ 排策略</span>
+            <div class="mb-0.5 text-[11px] t3">全马</div>
+            <div id="pred-full" class="text-lg font-bold font-mono tnum t1">--</div>
+            <div id="pred-full-p" class="text-[10px] t3 mono">--</div>
+          </button>
+        </div>
+        <p class="mt-2 text-[10px] t3">由 Daniels &amp; Gilbert 方程从单一成绩外推的理论值，实际表现受训练、赛道与环境影响。</p>
+      </div>
+
+      <!-- 5 大训练配速区间（🎯 刷圈 → 一键写入 Tab 2） -->
+      <div>
+        <div class="mb-2 slab">丹尼尔斯训练配速区间</div>
+        <div class="space-y-2.5">
+
+          <!-- E 轻松跑 -->
+          <div class="card border-l-4 border-l-emerald-500 p-4">
+            <div class="mb-2 flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-500/15 text-sm font-bold text-emerald-500">E</span>
+                <span class="text-sm font-bold t1">轻松跑</span>
+              </div>
+              <div class="flex flex-col items-end gap-1">
+                <span class="mono text-[10px] t3">65–78% VO₂max</span>
+                <button type="button" class="zgo" data-z="zE">🎯 刷圈</button>
+              </div>
+            </div>
+            <div class="mb-1.5 flex items-baseline gap-1">
+              <span id="zE-pace" class="text-xl font-bold font-mono tnum text-emerald-500">--</span>
+              <span class="text-[11px] t3">/km</span>
+            </div>
+            <div id="zE-reps" class="mono tnum text-xs t2">400m ≈ --</div>
+            <p class="zdesc">有氧根基 · 占周跑量 70-80%</p>
+          </div>
+
+          <!-- M 马拉松配速 -->
+          <div class="card border-l-4 border-l-sky-500 p-4">
+            <div class="mb-2 flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-sky-500/15 text-sm font-bold text-sky-500">M</span>
+                <span class="text-sm font-bold t1">马拉松配速</span>
+              </div>
+              <div class="flex flex-col items-end gap-1">
+                <span class="mono text-[10px] t3">全马等效配速</span>
+                <button type="button" class="zgo" data-z="zM">🎯 刷圈</button>
+              </div>
+            </div>
+            <div class="mb-1.5 flex items-baseline gap-1">
+              <span id="zM-pace" class="text-xl font-bold font-mono tnum text-sky-500">--</span>
+              <span class="text-[11px] t3">/km</span>
+            </div>
+            <div id="zM-range" class="mono tnum text-xs t2">巡航 -- – --（±3s）</div>
+            <div id="zM-reps" class="mono tnum text-xs t2 mt-0.5">400m ≈ --</div>
+            <p class="zdesc">模拟比赛节奏与糖原消耗</p>
+          </div>
+
+          <!-- T 乳酸阈值跑 -->
+          <div class="card border-l-4 border-l-amber-500 p-4">
+            <div class="mb-2 flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-500/15 text-sm font-bold text-amber-500">T</span>
+                <span class="text-sm font-bold t1">乳酸阈值跑</span>
+              </div>
+              <div class="flex flex-col items-end gap-1">
+                <span class="mono text-[10px] t3">86–88% VO₂max</span>
+                <button type="button" class="zgo" data-z="zT">🎯 刷圈</button>
+              </div>
+            </div>
+            <div class="mb-1.5 flex items-baseline gap-1">
+              <span id="zT-pace" class="text-xl font-bold font-mono tnum text-amber-500">--</span>
+              <span class="text-[11px] t3">/km</span>
+            </div>
+            <div class="mono tnum text-xs t2">≈ 可维持约 1 小时的比赛强度（83–88% effort）</div>
+            <div id="zT-reps" class="mono tnum text-xs t2 mt-0.5">400m ≈ --</div>
+            <p class="zdesc">提升乳酸清除能力，「舒适地艰苦」</p>
+          </div>
+
+          <!-- I 间歇跑 -->
+          <div class="card border-l-4 border-l-orange-500 p-4">
+            <div class="mb-2 flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-orange-500/15 text-sm font-bold text-orange-500">I</span>
+                <span class="text-sm font-bold t1">间歇跑</span>
+              </div>
+              <div class="flex flex-col items-end gap-1">
+                <span class="mono text-[10px] t3">97–100% VO₂max</span>
+                <button type="button" class="zgo" data-z="zI">🎯 刷圈</button>
+              </div>
+            </div>
+            <div class="mb-1.5 flex items-baseline gap-1">
+              <span id="zI-pace" class="text-xl font-bold font-mono tnum text-orange-500">--</span>
+              <span class="text-[11px] t3">/km</span>
+            </div>
+            <div id="zI-reps" class="mono tnum text-xs t2">单趟 400m -- · 800m -- · 1000m --</div>
+            <p class="zdesc">刺激 VO₂max 上限，间歇时间约等于跑步时间</p>
+          </div>
+
+          <!-- R 重复跑 -->
+          <div class="card border-l-4 border-l-red-500 p-4">
+            <div class="mb-2 flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-red-500/15 text-sm font-bold text-red-500">R</span>
+                <span class="text-sm font-bold t1">重复跑</span>
+              </div>
+              <div class="flex flex-col items-end gap-1">
+                <span class="mono text-[10px] t3">105–115% VO₂max</span>
+                <button type="button" class="zgo" data-z="zR">🎯 刷圈</button>
+              </div>
+            </div>
+            <div class="mb-1.5 flex items-baseline gap-1">
+              <span id="zR-pace" class="text-xl font-bold font-mono tnum text-red-500">--</span>
+              <span class="text-[11px] t3">/km</span>
+            </div>
+            <div id="zR-reps" class="mono tnum text-xs t2">单趟 200m -- · 400m --</div>
+            <p class="zdesc">提升无氧动力与步频，组间完全恢复</p>
+          </div>
+        </div>
+      </div>
+
+      </div><!-- /vPaceView -->
+
+      <!-- ══════ 训练课编排（子视图） ══════ -->
+      <div id="vWorkView" class="hidden space-y-3.5">
+        <div id="woBanner" class="card p-3 hidden"></div>
+        <div class="card p-4">
+          <div class="mb-2 slab">模板示例（载入后可自由编辑）</div>
+          <div id="woTpl" class="grid grid-cols-3 gap-1.5"></div>
+        </div>
+        <div id="woList" class="space-y-2.5"></div>
+        <div class="card p-3">
+          <div class="mb-2 slab">添加阶段</div>
+          <div class="grid grid-cols-4 gap-1.5">
+            <button type="button" class="wmini" data-addphase="warmup">＋热身</button>
+            <button type="button" class="wmini" data-addphase="recovery">＋恢复</button>
+            <button type="button" class="wmini" data-addphase="main">＋主训练</button>
+            <button type="button" class="wmini" data-addphase="cooldown">＋放松</button>
+          </div>
+        </div>
+        <div id="woSummary" class="card p-4"></div>
+        <div class="card p-4">
+          <div class="mb-2 slab">逐组执行表</div>
+          <div id="woTable" class="overflow-x-auto"></div>
+        </div>
+        <div class="flex gap-2">
+          <button type="button" id="woSave" class="acc-btn flex-1 py-2.5 text-sm">💾 保存为训练课方案</button>
+          <button type="button" id="woImg" class="hbtn px-4 py-2.5 text-sm">🖼 训练卡</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- ═══════════════ 底部 4 栏 Tab 导航 ═══════════════ -->
+<nav class="bar fixed inset-x-0 bottom-0 z-30 border-t" style="border-color:var(--card-b);padding-bottom:env(safe-area-inset-bottom)">
+  <div class="mx-auto grid max-w-lg grid-cols-4">
+    <button type="button" class="tab-btn relative flex flex-col items-center gap-0.5 py-2.5" data-tab="tab1">
+      <span class="tab-ind absolute left-1/2 top-0 w-9 -translate-x-1/2 rounded-b-full bg-emerald-500 opacity-0 transition-opacity" style="height:3px"></span>
+      <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></svg>
+      <span class="text-[10px] font-medium">换算</span>
+    </button>
+    <button type="button" class="tab-btn relative flex flex-col items-center gap-0.5 py-2.5" data-tab="tab2">
+      <span class="tab-ind absolute left-1/2 top-0 w-9 -translate-x-1/2 rounded-b-full bg-emerald-500 opacity-0 transition-opacity" style="height:3px"></span>
+      <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="12" rx="10" ry="6.5"/><ellipse cx="12" cy="12" rx="5" ry="2.6"/></svg>
+      <span class="text-[10px] font-medium">田径场</span>
+    </button>
+    <button type="button" class="tab-btn relative flex flex-col items-center gap-0.5 py-2.5" data-tab="tab3">
+      <span class="tab-ind absolute left-1/2 top-0 w-9 -translate-x-1/2 rounded-b-full bg-emerald-500 opacity-0 transition-opacity" style="height:3px"></span>
+      <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h6a4 4 0 0 0 0-8H10a4 4 0 0 1 0-8h6"/></svg>
+      <span class="text-[10px] font-medium">分段策略</span>
+    </button>
+    <button type="button" class="tab-btn relative flex flex-col items-center gap-0.5 py-2.5" data-tab="tab4">
+      <span class="tab-ind absolute left-1/2 top-0 w-9 -translate-x-1/2 rounded-b-full bg-emerald-500 opacity-0 transition-opacity" style="height:3px"></span>
+      <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+      <span class="text-[10px] font-medium">训练区间</span>
+    </button>
+  </div>
+</nav>
+
+<!-- ═══════ 配速手环弹窗（默认 display:none，.open 时显示） ═══════ -->
+<div id="bandModal" class="modal-ov">
+  <div class="card relative w-full max-w-sm overflow-y-auto p-5" style="max-height:88vh;max-height:88dvh">
+    <button id="bandClose" type="button" class="hbtn absolute right-3 top-3 flex h-7 w-7 items-center justify-center rounded-full text-sm leading-none" aria-label="关闭">
+      <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+    </button>
+    <div id="bandBody"></div>
+    <button id="bandCopy" type="button" class="acc-btn mt-3 w-full py-2.5 text-sm">📄 一键复制纯文本配速表</button>
+  </div>
+</div>
+
+<!-- ═══════ 「我的方案」抽屉 ═══════ -->
+<div id="plansSheet" class="sheet-ov">
+  <header class="bar flex-none border-b px-4 py-3" style="border-color:var(--card-b); padding-top:max(0.75rem, env(safe-area-inset-top))">
+    <div class="flex items-center justify-between">
+      <div>
+        <h2 class="text-base font-bold t1">我的方案</h2>
+        <p class="text-[10px] t3" id="plansVer"></p>
+      </div>
+      <button id="plansClose" type="button" class="hbtn flex h-9 w-9 items-center justify-center rounded-full" aria-label="关闭">
+        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+      </button>
+    </div>
+  </header>
+  <div class="flex-1 overflow-y-auto overscroll-contain px-4 pt-3" style="padding-bottom:calc(7rem + env(safe-area-inset-bottom))">
+    <div class="card p-3 mb-3">
+      <input id="planName" class="wtext" placeholder="方案名称（保存当前计算状态）" aria-label="方案名称" maxlength="40"/>
+      <div id="planEditHint" class="mt-1.5 hidden text-[10px] t3"></div>
+      <div class="mt-2 flex gap-2">
+        <button type="button" id="planSave" class="acc-btn flex-1 py-2 text-sm">保存</button>
+        <button type="button" id="planSaveAs" class="hbtn px-3 py-2 text-sm">另存为</button>
+        <button type="button" id="planExport" class="hbtn px-3 py-2 text-sm" aria-label="导出">📤</button>
+        <button type="button" id="planImportBtn" class="hbtn px-3 py-2 text-sm" aria-label="导入">📥</button>
+      </div>
+    </div>
+    <div id="planFilter" class="mb-3 grid grid-cols-4 gap-1.5">
+      <button type="button" class="fchip on" data-pf="all">全部</button>
+      <button type="button" class="fchip" data-pf="race">比赛</button>
+      <button type="button" class="fchip" data-pf="track">刷圈</button>
+      <button type="button" class="fchip" data-pf="workout">训练课</button>
+    </div>
+    <div id="planImportBox" class="card p-3 mb-3 hidden">
+      <div class="mb-2 slab">导入 JSON（粘贴或选择本地文件，合并导入）</div>
+      <textarea id="planImportText" rows="4" class="wtext mono" style="font-size:.64rem" placeholder='{"app":"pacelab","plans":[...]}' aria-label="导入 JSON"></textarea>
+      <div class="mt-2 flex gap-2">
+        <button type="button" id="planImportGo" class="acc-btn flex-1 py-2 text-xs">确认导入（合并）</button>
+        <button type="button" id="planImportFileBtn" class="hbtn px-3 py-2 text-xs">选文件</button>
+      </div>
+      <input id="planImportFile" type="file" accept=".json,application/json" class="hidden"/>
+    </div>
+    <div id="planList" class="space-y-2"></div>
+  </div>
+</div>
+
+<!-- ═══════ 图片导出预览 ═══════ -->
+<div id="imgModal" class="modal-ov">
+  <div class="card relative w-full max-w-sm overflow-y-auto p-4" style="max-height:88vh;max-height:88dvh">
+    <button id="imgClose" type="button" class="hbtn absolute right-3 top-3 z-10 flex h-7 w-7 items-center justify-center rounded-full" aria-label="关闭">
+      <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+    </button>
+    <div id="imgBox"></div>
+    <button id="imgSave" type="button" class="acc-btn mt-3 w-full py-2.5 text-sm">📤 保存 / 分享图片</button>
+    <p class="mt-2 text-center text-[10px] t3">Android 端优先调起系统分享，取消不算成功；不支持时尝试浏览器下载。</p>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<script>
+(function(){
+'use strict';
+
+/* ══════════════════ 常量与状态 ══════════════════ */
+var KM_MI = 1.609344;
+
+/* 跑道周长：弯道外道增量仅与道宽（1.22m）和实测线偏移（第1道 0.30m / 其余 0.20m，
+ * 差值 0.10m）有关，与直道长短无关 → 同一公式适配 400m 标准场与 300m 操场。
+ *   第 1 道周长 = base；第 n≥2 道 = base + 2π·((n−1)·1.22 − 0.10)
+ *   400m 标准场(8道)：400.0 / 407.0 / 414.7 / 422.4 / 430.0 / 437.7 / 445.4 / 453.0
+ *   300m 操场(6道)：300.0 / 307.0 / 314.7 / 322.4 / 330.0 / 337.7 */
+function getLanes(base){
+  var count = base === 300 ? 6 : 8;
+  return Array.from({length:count}, function(_, i){
+    return { n: i + 1, len: i === 0 ? base : base + 2 * Math.PI * (i * 1.22 - 0.10) };
+  });
+}
+var LANES = getLanes(400);   /* 400m 场快照（测试锚点/导出兼容），运行时一律 getLanes(S.trackBase) */
+
+var RACES = {
+  '10k':  { label:'10公里', km:10 },
+  'half': { label:'半马',   km:21.0975 },
+  'full': { label:'全马',   km:42.195 }
+};
+
+var V_RACES = [
+  { k:'1500', label:'1500m', m:1500 },
+  { k:'3000', label:'3000m', m:3000 },
+  { k:'5k',   label:'5km',   m:5000 },
+  { k:'10k',  label:'10km',  m:10000 },
+  { k:'half', label:'半马',  m:21097.5 },
+  { k:'full', label:'全马',  m:42195 }
+];
+
+var PRED = [
+  { k:'5k',   m:5000 },
+  { k:'10k',  m:10000 },
+  { k:'half', m:21097.5 },
+  { k:'full', m:42195 }
+];
+
+/* Tab 3 目标成绩快捷胶囊（按项目） */
+var GOAL_PRESETS = {
+  '10k':  [ {l:'40分', s:2400}, {l:'45分', s:2700}, {l:'50分', s:3000}, {l:'60分', s:3600} ],
+  'half': [ {l:'125',  s:5100}, {l:'130',  s:5400}, {l:'145',  s:6300}, {l:'200',  s:7200} ],
+  'full': [ {l:'破3',  s:10799},{l:'315',  s:11700},{l:'330',  s:12600},{l:'400',  s:14400} ]
+};
+
+/* Tab 4 快捷体验成绩：label / 项目 / 秒 */
+var V_PRESETS = [
+  { l:'5K 20分',  race:'5k',   s:1200 },
+  { l:'10K 45分', race:'10k',  s:2700 },
+  { l:'半马 135', race:'half', s:5700 },
+  { l:'全马 330', race:'full', s:12600 }
+];
+
+var DEFAULTS = {
+  tab:'tab1', mode:'pace',
+  distKm:5, tH:0, tM:25, tS:0, pMin:5, pSec:0,
+  lane:1, tm:'laps', trackBase:400,
+  race:'full', gH:4, gM:0, gS:0, strat:0,
+  vRace:'10k', vH:0, vM:50, vS:0
+};
+
+var LS_KEY = 'pacelab.v1';
+var THEME_KEY = 'pacelab.theme';
+var APP_VER = '2.1.0';          /* 应用可见版本号（与方案数据版本独立；package.json 与 Android versionName 同步） */
+var S = JSON.parse(JSON.stringify(DEFAULTS));
+
+/* 跨 Tab 联动缓存（由 updateTab4 刷新，供卡片跳转按钮读取） */
+var lastPred = { ok:false };   /* 理论等效成绩（秒） */
+var ZPace = { ok:false };      /* 各训练区核心配速（秒/km） */
+var ZoneInfo = { ok:false };   /* 各训练区配速区间（秒/km），供训练课引用 */
+var paceStale = false;         /* 换算页「算配速」模式下当前结果是否无效（Tab2 沿用上次有效值时提示） */
+
+/* ══════════════════ 工具函数 ══════════════════ */
+function $(id){ return document.getElementById(id); }
+function $$(sel){ return Array.prototype.slice.call(document.querySelectorAll(sel)); }
+
+/* 微震动反馈（设备不支持时静默） */
+function buzz(ms){ try{ if(navigator.vibrate) navigator.vibrate(ms || 8); }catch(e){} }
+
+/* 统一时间格式化：严格先按精度四舍五入取整，再分解 h:m:s，杜绝 4:60 或浮点尾巴 */
+function formatTime(sec, dec){
+  dec = dec || 0;
+  if(!isFinite(sec) || sec < 0) return '--';
+  var p = Math.pow(10, dec);
+  var t = Math.round(sec * p) / p;          /* ① 先取整 */
+  var s = Math.floor(t);
+  var frac = Math.round((t - s) * p);
+  var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), ss = s % 60;
+  function pad(n){ return (n < 10 ? '0' : '') + n; }
+  var ds = dec > 0 ? '.' + String(frac).padStart(dec, '0') : '';
+  if(h > 0) return h + ':' + pad(m) + ':' + pad(ss) + ds;
+  if(m > 0) return m + ':' + pad(ss) + ds;
+  return String(ss) + ds;
+}
+
+function trimNum(v, d){
+  return String(+v.toFixed(d === undefined ? 4 : d));
+}
+function kmLabel(v){ return String(+v.toFixed(4)); }
+function fmtLen(l){
+  return (Math.abs(l - Math.round(l)) < 1e-9 ? Math.round(l) : +l.toFixed(1)) + 'km';
+}
+
+/* ══════════════════ 主题（深色仪表盘 / 浅色实验室） ══════════════════ */
+function isLight(){ return document.documentElement.classList.contains('theme-light'); }
+function applyThemeUI(){
+  $('icoSun').classList.toggle('hidden', !isLight());   /* 浅色下显示太阳 → 可切回深色 */
+  $('icoMoon').classList.toggle('hidden', isLight());   /* 深色下显示月亮 */
+  var meta = document.querySelector('meta[name="theme-color"]');
+  if(meta) meta.setAttribute('content', isLight() ? '#ffffff' : '#0f172a');
+}
+function toggleTheme(){
+  document.documentElement.classList.toggle('theme-light');
+  try{ localStorage.setItem(THEME_KEY, isLight() ? 'light' : 'dark'); }catch(e){}
+  applyThemeUI();
+}
+
+/* ══════════════════ 持久化（逐字段校验，非法值单独回退默认，不影响其余数据） ══════════════════ */
+var ENUMS = {
+  tab:['tab1','tab2','tab3','tab4'],
+  mode:['pace','time','dist'],
+  tm:['laps','dist'],
+  race:['10k','half','full'],
+  vRace: V_RACES.map(function(x){ return x.k; })
+};
+function clampInt(v, lo, hi, dflt){
+  v = parseInt(v, 10);
+  return (isFinite(v) && v >= lo && v <= hi) ? v : dflt;
+}
+/** 状态消毒：类型/范围/枚举逐字段校验，损坏字段回退默认值 */
+function sanitizeState(o){
+  var s = JSON.parse(JSON.stringify(DEFAULTS));
+  if(!o || typeof o !== 'object') return s;
+  if(ENUMS.tab.indexOf(o.tab) >= 0) s.tab = o.tab;
+  if(ENUMS.mode.indexOf(o.mode) >= 0) s.mode = o.mode;
+  var d = Number(o.distKm);
+  if(isFinite(d) && d > 0 && d <= 2000) s.distKm = d;
+  ['tH','tM','tS','gH','gM','gS','vH','vM','vS'].forEach(function(k){
+    s[k] = clampInt(o[k], 0, 999, DEFAULTS[k]);
+  });
+  s.pMin = clampInt(o.pMin, 0, 999, DEFAULTS.pMin);
+  var ps = Number(o.pSec);
+  if(isFinite(ps) && ps >= 0 && ps < 60) s.pSec = ps;
+  s.lane = clampInt(o.lane, 1, 8, 1);
+  var tb = +o.trackBase;
+  if(tb === 300 || tb === 400) s.trackBase = tb;   /* 跑道规格枚举校验 */
+  if(ENUMS.tm.indexOf(o.tm) >= 0) s.tm = o.tm;
+  if(ENUMS.race.indexOf(o.race) >= 0) s.race = o.race;
+  var st = Number(o.strat);
+  if(isFinite(st) && st >= -5 && st <= 5) s.strat = Math.round(st * 2) / 2;   /* 对齐 0.5 步长 */
+  if(ENUMS.vRace.indexOf(o.vRace) >= 0) s.vRace = o.vRace;
+  return s;
+}
+function load(){
+  try{
+    var raw = localStorage.getItem(LS_KEY);
+    if(raw) S = sanitizeState(JSON.parse(raw));   /* 损坏 JSON / null / 非法字段均安全回退 */
+  }catch(e){}
+}
+function save(){
+  try{ localStorage.setItem(LS_KEY, JSON.stringify(S)); return true; }catch(e){ return false; }
+}
+
+/* ══════════════════ 通用小工具 ══════════════════ */
+/** 文本转义：名称/备注/导入内容一律按纯文本渲染，杜绝注入 */
+function esc(s){
+  return String(s).replace(/[&<>"']/g, function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+function uid(){ return 'pl' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+/** 配速拆分：先按 0.1s 精度对总秒数整体舍入，再拆分/秒，杜绝 4′60.0″ */
+function splitPace(p){
+  var rp = Math.round(p * 10) / 10;
+  var m = Math.floor(rp / 60);
+  return { m: m, s: +(rp - m * 60).toFixed(1) };
+}
+
+/* ══════════════════ Tab 切换 ══════════════════ */
+function switchTab(name){
+  S.tab = name; save();
+  $$('.tab-panel').forEach(function(p){ p.classList.toggle('hidden', p.id !== name); });
+  $$('.tab-btn').forEach(function(b){
+    var on = b.dataset.tab === name;
+    b.classList.toggle('tab-on', on);
+    var ind = b.querySelector('.tab-ind');
+    if(ind) ind.classList.toggle('opacity-0', !on);
+  });
+  $('main').scrollTo({ top: 0 });
+}
+
+/* ══════════════════ Tab 1 · 三向换算 ══════════════════ */
+function triangle(){
+  return {
+    dist: S.distKm,
+    time:  S.tH * 3600 + S.tM * 60 + S.tS,
+    pace:  S.pMin * 60 + S.pSec
+  };
+}
+
+/* 依据当前模式计算目标项 */
+function computeOut(){
+  var tr = triangle(), o = { pace:NaN, time:NaN, dist:NaN };
+  if(S.mode === 'pace' && tr.dist > 0 && tr.time > 0)      o.pace = tr.time / tr.dist;
+  else if(S.mode === 'time' && tr.dist > 0 && tr.pace > 0) o.time = tr.pace * tr.dist;
+  else if(S.mode === 'dist' && tr.time > 0 && tr.pace > 0) o.dist = tr.time / tr.pace;
+  return { tr: tr, o: o };
+}
+
+function setTarget(id, on){
+  var sec = $(id);
+  sec.classList.toggle('target', on);
+  var badge = sec.querySelector('.tbadge');
+  if(badge) badge.classList.toggle('hidden', !on);
+  $$('#' + id + ' .ninp').forEach(function(inp){
+    inp.readOnly = on;
+    inp.classList.toggle('ro', on);
+  });
+}
+function setHint(id, show, msg){
+  var el = $(id);
+  if(msg !== undefined) el.textContent = msg;
+  el.classList.toggle('hidden', !show);
+}
+
+function updateTab1(){
+  $$('#modeSeg .seg').forEach(function(b){ b.classList.toggle('on', b.dataset.mode === S.mode); });
+
+  var r = computeOut(), o = r.o, tr = r.tr;
+  var isT = { pace: S.mode === 'pace', time: S.mode === 'time', dist: S.mode === 'dist' };
+  setTarget('secPace', isT.pace);
+  setTarget('secTime', isT.time);
+  setTarget('secDist', isT.dist);
+  $('distChips').classList.toggle('hidden', isT.dist);
+
+  /* 只读目标字段回填 */
+  if(isT.pace){
+    if(isFinite(o.pace)){
+      paceStale = false;
+      var sp = splitPace(o.pace);
+      var pm = sp.m, ps = sp.s;
+      $('pMin').value = pm;
+      $('pSec').value = trimNum(ps, 1);
+      /* Bug 1 修复：算出的配速实时写回状态并同步到 Tab 2，切页即是最新配速 */
+      if(S.pMin !== pm || S.pSec !== ps){
+        S.pMin = pm; S.pSec = ps; save();
+        setVal($('pMin2'), S.pMin); setVal($('pSec2'), trimNum(S.pSec, 1));
+        updateTab2();
+      }
+      setHint('hintPace', false);
+    }else{
+      paceStale = true;
+      $('pMin').value = ''; $('pSec').value = '';
+      setHint('hintPace', true, '请输入有效的距离与时间');
+    }
+  }else{ paceStale = false; setHint('hintPace', false); }
+
+  if(isT.time){
+    if(isFinite(o.time)){
+      var rr = Math.round(o.time);
+      $('tH').value = Math.floor(rr / 3600);
+      $('tM').value = Math.floor(rr % 3600 / 60);
+      $('tS').value = rr % 60;
+      setHint('hintTime', false);
+    }else{
+      $('tH').value = ''; $('tM').value = ''; $('tS').value = '';
+      setHint('hintTime', true, '请输入有效的距离与配速');
+    }
+  }else setHint('hintTime', false);
+
+  if(isT.dist){
+    if(isFinite(o.dist)){
+      $('inDist').value = trimNum(o.dist, 4);
+      setHint('hintDist', false);
+    }else{
+      $('inDist').value = '';
+      setHint('hintDist', true, '请输入有效的时间与配速');
+    }
+  }else setHint('hintDist', false);
+
+  /* 衍生指标 4 宫格：目标项无效时衍生指标一并失效，不回显历史输入值 */
+  var p = isT.pace ? o.pace : (tr.pace > 0 ? tr.pace : NaN);
+  $('dSpeed').textContent = isFinite(p) ? (3600 / p).toFixed(2) : '--';
+  $('dMile').textContent  = isFinite(p) ? formatTime(p * KM_MI) : '--';
+  $('d100').textContent   = isFinite(p) ? formatTime(p * 0.1, 1) : '--';
+  $('d400').textContent   = isFinite(p) ? formatTime(p * 0.4) : '--';
+  /* 300m 操场联动副注：仅 300m 规格时在 400m 用时下方提示单圈耗时 */
+  var d4x = $('d400x');
+  if(isFinite(p) && S.trackBase === 300){
+    d4x.textContent = '300m ≈ ' + formatTime(p * 0.3, 1) + 's';
+    d4x.classList.remove('hidden');
+  }else d4x.classList.add('hidden');
+}
+
+/* 切换模式前，把当前计算结果固化进状态，作为新模式下的可编辑种子值 */
+function commitTriangle(){
+  var r = computeOut(), o = r.o, tr = r.tr;
+  var d = isFinite(o.dist) ? o.dist : tr.dist;
+  var t = isFinite(o.time) ? o.time : tr.time;
+  var p = isFinite(o.pace) ? o.pace : tr.pace;
+  if(d > 0) S.distKm = +d.toFixed(4);
+  if(t > 0){
+    var rr = Math.round(t);
+    S.tH = Math.floor(rr / 3600); S.tM = Math.floor(rr % 3600 / 60); S.tS = rr % 60;
+  }
+  if(p > 0){ var cs = splitPace(p); S.pMin = cs.m; S.pSec = cs.s; }
+}
+
+/* ══════════════════ Tab 2 · 田径场刷圈 ══════════════════ */
+function buildLaneGrid(){
+  var lanes = getLanes(S.trackBase);
+  /* 道次数量与列数随规格自适应：400m 场 8 道(4列)，300m 操场 6 道(3列) */
+  $('laneGrid').className = 'grid gap-1.5 ' + (S.trackBase === 300 ? 'grid-cols-3' : 'grid-cols-4');
+  $('laneGrid').innerHTML = lanes.map(function(l){
+    return '<button type="button" class="lane-btn" data-lane="' + l.n + '">' +
+      '<span class="ln">' + l.n + '道</span>' +
+      '<span class="lm">' + l.len.toFixed(1) + 'm</span></button>';
+  }).join('');
+}
+
+function updateTab2(){
+  var pace = S.pMin * 60 + S.pSec;
+  var lanes = getLanes(S.trackBase);
+  var lane = lanes[S.lane - 1] || lanes[0];
+  if(S.lane > lanes.length) S.lane = lane.n;   /* 防御：300m 场无 7/8 道（脏缓存/切换残留） */
+
+  $$('#trackSpecSeg .seg').forEach(function(b){ b.classList.toggle('on', +b.dataset.base === S.trackBase); });
+  $$('#laneGrid .lane-btn').forEach(function(b){ b.classList.toggle('on', +b.dataset.lane === S.lane); });
+  $$('#trackSeg .seg').forEach(function(b){ b.classList.toggle('on', b.dataset.tm === S.tm); });
+
+  $('t2TitleTxt').textContent = (S.trackBase === 300 ? '300m场' : '400m场') + ' · 第' + lane.n + '道 · ' + lane.len.toFixed(1) + ' m/圈';
+  $('t2Speed').textContent   = pace > 0 ? (3600 / pace).toFixed(1) + ' km/h' : '--';
+  $('t2LapTime').textContent = pace > 0 ? formatTime(pace * lane.len / 1000) : '--';
+  /* 配速来源标注：换算页「算配速」结果当前无效时，明确显示沿用上次有效值，避免误读 */
+  $('t2Src').textContent = (paceStale && pace > 0) ? '上次有效配速' : '';
+
+  var wrap = $('t2TableWrap');
+  if(!(pace > 0)){
+    wrap.innerHTML = '<div class="py-8 text-center text-xs t3">请先在上方设定目标配速</div>';
+    return;
+  }
+
+  var html = '';
+  if(S.tm === 'laps'){
+    /* 模式一：按整圈卡表（300m 场用整数圈档位，便于操场卡表） */
+    var lapSteps = S.trackBase === 300 ? [0.5, 1, 2, 3, 4, 5, 10, 15, 20] : [0.5, 1, 2, 3, 4, 5, 10, 12.5, 25];
+    html = '<table class="tbl"><thead><tr><th>圈数</th><th>实际总米数</th><th>精准打卡耗时</th></tr></thead><tbody>';
+    lapSteps.forEach(function(k){
+      var m = lane.len * k;
+      html += '<tr><td class="font-semibold">' + k + ' 圈' + (k === 1 ? ' <span class="unit">标准整圈</span>' : '') + '</td>' +
+        '<td class="mono">' + m.toFixed(1) + ' <span class="unit">m</span></td>' +
+        '<td class="font-semibold tacc">' + formatTime(pace * m / 1000) + '</td></tr>';
+    });
+  }else{
+    /* 模式二：按标准距离折算 + 起跑点提示（加入 300m/600m，适配 300m 操场间歇） */
+    html = '<table class="tbl"><thead><tr><th>目标距离</th><th>道次折算</th><th>起跑点(距终点线)</th><th>累计用时</th></tr></thead><tbody>';
+    [300, 400, 600, 800, 1000, 1600, 3000, 5000, 10000].forEach(function(d){
+      var laps = d / lane.len;
+      var full = Math.floor(laps + 1e-9);
+      var rem = d - full * lane.len;
+      if(lane.len - rem < 0.05){ full++; rem = 0; }   /* 浮点兜底 */
+      var conv = rem < 0.05
+        ? '<b>' + full + '</b> 圈整'
+        : '<b>' + full + '</b> 圈 + <b>' + rem.toFixed(1) + '</b> m';
+      /* 起跑位置：余数 ≤ 半圈 → 从终点线前移 rem 米；＞半圈 → 后退 (L−rem) 米更近 */
+      var start;
+      if(rem < 0.05) start = '<b>终点线</b>';
+      else if(rem <= lane.len - rem) start = '前移 <b>' + rem.toFixed(1) + '</b> m';
+      else start = '后退 <b>' + (lane.len - rem).toFixed(1) + '</b> m';
+      html += '<tr><td class="font-semibold">' + (d >= 1000 ? (d / 1000) + 'km' : d + 'm') + '</td>' +
+        '<td class="mono">' + conv + '<div class="text-[10px] t3">≈ ' + laps.toFixed(2) + ' 圈</div></td>' +
+        '<td class="mono">' + start + '</td>' +
+        '<td class="font-semibold tacc">' + formatTime(pace * d / 1000) + '</td></tr>';
+    });
+  }
+  wrap.innerHTML = html + '</tbody></table>';
+}
+
+/* ══════════════════ Tab 3 · 分段配速（负分割策略，纯函数便于测试） ══════════════════ */
+/*
+ * 线性斜率权重分配：
+ *   分段中点位置 c ∈ (0,1)，权重 w = 1 + s·(2c−1)，s = 滑块百分比/100
+ *   区间配速 = 基准配速 × w，基准配速 = T / Σ(len·w) —— 归一化保证 Σ分段用时 ≡ T
+ * 区间用时/累计时间用「最大余数法」整数秒分摊（显示值累加 100% 等于目标）；
+ * 区间配速一律用未取整的精确浮点时间 t/len，避免末段（如全马最后 2.195km）
+ * 因 1 秒取整误差造成的配速跳变。
+ */
+function allocSplits(T, D, strat){
+  var s = strat / 100, pts = [], k;
+  for(k = 5; k < D - 1e-9; k += 5) pts.push(k);
+  if(Math.abs(D - 42.195) < 1e-9) pts.push(21.0975);   /* 全马插入半程计时点 */
+  pts.push(D);
+  pts.sort(function(a,b){ return a - b; });
+
+  var segs = [], prev = 0, i;
+  for(i = 0; i < pts.length; i++){
+    segs.push({ from: prev, to: pts[i], len: pts[i] - prev });
+    prev = pts[i];
+  }
+  var wsum = 0;
+  for(i = 0; i < segs.length; i++){
+    var g = segs[i], c = (g.from + g.to) / 2 / D;
+    g.w = 1 + s * (2 * c - 1);
+    wsum += g.len * g.w;
+  }
+  var base = T / wsum;
+
+  var acc = 0, firstHalf = NaN;
+  for(i = 0; i < segs.length; i++){
+    var g2 = segs[i];
+    g2.t = base * g2.w * g2.len;                 /* 精确浮点用时 */
+    if(isNaN(firstHalf) && D / 2 <= g2.to + 1e-9){
+      firstHalf = acc + g2.t * ((D / 2 - g2.from) / g2.len);
+    }
+    acc += g2.t;
+  }
+
+  /* 累计取整法：先对理论累计时间逐点四舍五入，再差分得到分段整数秒。
+   * 性质：Σ分段 = 终点累计 = T；每个计时点距理论累计 ≤0.5s；
+   * 匀速且 T 为偶数秒时，显式半程点精确等于 T/2（全马 4:00:00 → 半程 2:00:00）；
+   * T 为奇数秒时两半最多相差 1s。区间配速仍用未取整浮点。 */
+  var cumF = 0, prev = 0;
+  for(i = 0; i < segs.length; i++){
+    cumF += segs[i].t;
+    var ci = Math.round(cumF);
+    segs[i].ti = ci - prev;
+    segs[i].cum = ci;
+    segs[i].pace = segs[i].t / segs[i].len;      /* 精确浮点配速（未取整） */
+    prev = ci;
+  }
+  return { segs: segs, firstHalf: firstHalf, secondHalf: T - firstHalf };
+}
+
+/** 半程整数统计：优先取显式半程计时点的整数累计（与分段表一致），否则插值取整 */
+function halfCum(r, D){
+  for(var i = 0; i < r.segs.length; i++){
+    if(Math.abs(r.segs[i].to - D / 2) < 1e-6) return r.segs[i].cum;
+  }
+  return Math.round(r.firstHalf);
+}
+
+/* 目标成绩快捷胶囊（随项目切换重渲染） */
+function renderGoalChips(){
+  var ps = GOAL_PRESETS[S.race] || [];
+  $('goalChips').innerHTML = ps.map(function(p){
+    return '<button type="button" class="gpill" data-sec="' + p.s + '">' +
+      '<span class="g1">' + p.l + '</span>' +
+      '<span class="g2">' + formatTime(p.s) + '</span></button>';
+  }).join('');
+}
+
+function setGoalSeconds(sec){
+  S.gH = Math.floor(sec / 3600);
+  S.gM = Math.floor(sec % 3600 / 60);
+  S.gS = sec % 60;
+  save(); pushTab3(); updateTab3();
+}
+
+function updateTab3(){
+  $$('#raceSeg .seg').forEach(function(b){ b.classList.toggle('on', b.dataset.race === S.race); });
+  if(renderGoalChips._r !== S.race){ renderGoalChips(); renderGoalChips._r = S.race; }
+
+  var D = RACES[S.race].km;
+  var T = S.gH * 3600 + S.gM * 60 + S.gS;
+  var avgPace = T > 0 ? T / D : NaN;
+  $('t3Avg').textContent = isFinite(avgPace) ? formatTime(avgPace) : '--';
+
+  /* 策略滑块读数 */
+  var sv = S.strat, strV = $('strVal'), strL = $('strLabel');
+  strV.textContent = (sv > 0 ? '+' : '') + sv.toFixed(1) + '%';
+  if(sv < 0){
+    strV.classList.remove('t1','twarn'); strV.classList.add('tacc');
+    strL.classList.remove('twarn'); strL.textContent = '负分割 · 前半程压慢，后半程加速';
+  }else if(sv > 0){
+    strV.classList.remove('tacc','t1'); strV.classList.add('twarn');
+    strL.classList.add('twarn'); strL.textContent = '正分割 · 前半程抢速，后半程回落';
+  }else{
+    strV.classList.remove('tacc','twarn'); strV.classList.add('t1');
+    strL.classList.remove('twarn'); strL.textContent = '匀速巡航 · 全程等速';
+  }
+
+  var wrap = $('t3TableWrap');
+  if(!(T > 0)){
+    $('t3First').textContent = '--'; $('t3Second').textContent = '--';
+    var d0 = $('t3Diff'); d0.textContent = '--'; d0.style.color = '';
+    wrap.innerHTML = '<div class="py-8 text-center text-xs t3">请先设定有效的目标完赛时间</div>';
+    return;
+  }
+
+  var r = allocSplits(T, D, S.strat);
+  /* 半程统计整数自洽：若存在显式半程计时点（如全马 21.0975km），统计卡片
+   * 直接采用该计时点的整数累计 cum，与分段表严格一致；无显式半程点的项目
+   * （如半马）用浮点插值取整。后半程与净值差由整数导出。 */
+  var firstHalf = halfCum(r, D);
+  var secondHalf = T - firstHalf;
+  var diff = secondHalf - firstHalf;
+  $('t3First').textContent  = formatTime(firstHalf);
+  $('t3Second').textContent = formatTime(secondHalf);
+  var dEl = $('t3Diff');
+  dEl.textContent = (diff < 0 ? '-' : diff > 0 ? '+' : '') + formatTime(Math.abs(diff));
+  dEl.style.color = diff < 0 ? 'var(--tacc)' : diff > 0 ? 'var(--twarn)' : 'var(--t2)';
+
+  var paces = r.segs.map(function(g){ return g.pace; });
+  var pmin = Math.min.apply(null, paces), pmax = Math.max.apply(null, paces);
+
+  var html = '<table class="tbl"><thead><tr><th>计时点</th><th>区间配速</th><th>区间用时</th><th>累计通过</th></tr></thead><tbody>';
+  r.segs.forEach(function(g, i){
+    var isFin = i === r.segs.length - 1;
+    var isHalf = Math.abs(g.to - D / 2) < 1e-6 && !isFin;
+    var lbl = isFin ? '终点 · ' + kmLabel(D) + 'km' : (isHalf ? '半程点' : kmLabel(g.to) + 'km');
+    var pw = pmax > pmin ? (g.pace - pmin) / (pmax - pmin) : 0.5;
+    var barW = Math.round(25 + 65 * pw);
+    var barCls = g.pace <= avgPace ? 'bg-emerald-500' : 'bg-orange-400';
+    html += '<tr class="' + (isFin ? 'row-fin' : '') + '">' +
+      '<td><span class="font-semibold t1">' + lbl + '</span>' +
+        '<span class="block text-[10px] t3">+' + fmtLen(g.len) + '</span></td>' +
+      '<td><span class="' + (isFin ? 'font-bold tacc' : '') + '">' + formatTime(g.pace) + '</span>' +
+        '<div class="mt-1 h-1 w-full rounded-full ptrack"><div class="h-1 rounded-full ' + barCls + '" style="width:' + barW + '%"></div></div></td>' +
+      '<td>' + formatTime(g.ti) + '</td>' +
+      '<td class="font-semibold ' + (isFin ? 'tacc' : '') + '">' + formatTime(g.cum) + '</td></tr>';
+  });
+  wrap.innerHTML = html + '</tbody></table>';
+}
+
+/* ══════════════════ 配速手环弹窗 ══════════════════ */
+function bandData(){
+  var D = RACES[S.race].km;
+  var T = S.gH * 3600 + S.gM * 60 + S.gS;
+  if(!(T > 0)) return null;
+  return { D:D, T:T, r:allocSplits(T, D, S.strat) };
+}
+function bandLabel(g, i, segs, D){
+  var fin = i === segs.length - 1;
+  var half = Math.abs(g.to - D / 2) < 1e-6 && !fin;
+  return fin ? '终点' : (half ? '半程' : kmLabel(g.to) + 'km');
+}
+function bandStratTxt(){
+  return S.strat === 0 ? '匀速' :
+    (S.strat < 0 ? '负分割 ' : '正分割 ') + (S.strat > 0 ? '+' : '') + S.strat.toFixed(1) + '%';
+}
+
+/* 弹窗显示受 .open 类控制（默认 display:none，离线/无 Tailwind 也绝不误显示）；
+ * 打开时压入一条 history 记录 → 安卓物理返回键先关弹窗而不是退出 App */
+var bandPushed = false;
+function openBand(){
+  var bd = bandData();
+  if(!bd){ showToast('请先设定目标完赛时间'); return; }
+  var D = bd.D, T = bd.T, r = bd.r;
+  var cells = r.segs.map(function(g, i){
+    var fin = i === r.segs.length - 1;
+    return '<div class="bcell' + (fin ? ' bfin' : '') + '">' +
+      '<span>' + bandLabel(g, i, r.segs, D) + '</span>' +
+      '<span class="bp">' + formatTime(g.pace) + '/km</span>' +
+      '<b>' + formatTime(g.cum) + '</b></div>';
+  }).join('');
+  $('bandBody').innerHTML =
+    '<div class="text-center">' +
+      '<div class="slab">' + RACES[S.race].label + ' ' + kmLabel(D) + 'km · ' + bandStratTxt() + '</div>' +
+      '<div class="my-1 text-4xl font-bold font-mono tnum tacc">' + formatTime(T) + '</div>' +
+      '<div class="text-xs t3">平均配速 ' + formatTime(T / D) + ' /km</div>' +
+      '<div class="mt-3 grid grid-cols-2 gap-2">' +
+        '<div class="stat"><span>前半程</span><b>' + formatTime(halfCum(r, D)) + '</b></div>' +
+        '<div class="stat"><span>后半程</span><b>' + formatTime(T - halfCum(r, D)) + '</b></div>' +
+      '</div>' +
+    '</div>' +
+    '<div class="mt-3 grid grid-cols-2 gap-1.5">' + cells + '</div>' +
+    '<p class="mt-3 text-center text-[11px] t3">可直接手机截屏保存为锁屏壁纸，或打印裁剪为配速手环</p>';
+  $('bandModal').classList.add('open');
+  try{ history.pushState({ band:1 }, ''); bandPushed = true; }catch(e){ bandPushed = false; }
+  buzz(12);
+}
+function closeBand(fromPop){
+  var m = $('bandModal');
+  if(!m.classList.contains('open')) return;
+  m.classList.remove('open');
+  if(bandPushed && !fromPop){ bandPushed = false; try{ history.back(); }catch(e){} }
+  else bandPushed = false;
+}
+
+/* 剪贴板（Clipboard API 优先，旧 WebView 回退 execCommand） */
+function copyText(txt, okMsg){
+  function fallback(){
+    var ta = document.createElement('textarea');
+    ta.value = txt;
+    ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try{ document.execCommand('copy'); showToast(okMsg); }
+    catch(e){ showToast('复制失败，请手动截屏'); }
+    document.body.removeChild(ta);
+  }
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).then(function(){ showToast(okMsg); }, fallback);
+  }else fallback();
+}
+function copyBand(){
+  var bd = bandData();
+  if(!bd){ showToast('请先设定目标完赛时间'); return; }
+  var D = bd.D, T = bd.T, r = bd.r;
+  function pad(s, n){ while(s.length < n) s += ' '; return s; }
+  var lines = [
+    '🏃 配速手环 · ' + RACES[S.race].label + ' ' + kmLabel(D) + 'km（' + bandStratTxt() + '）',
+    '🎯 目标完赛 ' + formatTime(T) + ' · 平均配速 ' + formatTime(T / D) + '/km',
+    '⏱ 前半程 ' + formatTime(halfCum(r, D)) + ' · 后半程 ' + formatTime(T - halfCum(r, D)),
+    '──────────────'
+  ];
+  r.segs.forEach(function(g, i){
+    lines.push(pad(bandLabel(g, i, r.segs, D), 9) + formatTime(g.cum) + '  ' + formatTime(g.pace) + '/km');
+  });
+  copyText(lines.join('\n'), '已复制，可直接粘贴至备忘录或小红书');
+}
+
+/* ══════════════════ Tab 4 · VDOT 科学配速（Daniels & Gilbert 方程） ══════════════════ */
+/* v：米/分钟，t：分钟 */
+function calcVDOT(m, tMin){
+  var v = m / tMin;
+  var vo2 = -4.60 + 0.182258 * v + 0.000104 * v * v;
+  var pct = 0.8 + 0.1894393 * Math.exp(-0.012778 * tMin) + 0.2989558 * Math.exp(-0.1932605 * tMin);
+  return vo2 / pct;
+}
+/* 由氧气需求反解速度（米/分钟）：0.000104v² + 0.182258v − (VO₂+4.60) = 0 */
+function vo2ToV(vo2){
+  var a = 0.000104, b = 0.182258;
+  return (-b + Math.sqrt(b * b + 4 * a * (vo2 + 4.60))) / (2 * a);
+}
+/* 等效成绩：VDOT(t) 单调递减，二分法反解时间（返回分钟） */
+function vdotTime(m, vdot){
+  var lo = m / 600, hi = m / 4, i;
+  for(i = 0; i < 64; i++){
+    var mid = (lo + hi) / 2;
+    if(calcVDOT(m, mid) > vdot) lo = mid; else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+
+/* 区间型训练区（E/I/R）；M 取全马等效配速、T 取 86–88% 区间并按 15k 等效钳制 */
+var ZONES = [
+  { id:'zE', lo:0.65, hi:0.78 },
+  { id:'zI', lo:0.97, hi:1.00 },
+  { id:'zR', lo:1.05, hi:1.15 }
+];
+
+function buildVChips(){
+  $('vChips').innerHTML = V_PRESETS.map(function(p){
+    return '<button type="button" class="vpill" data-vrace="' + p.race + '" data-sec="' + p.s + '">' + p.l + '</button>';
+  }).join('');
+}
+
+function updateTab4(){
+  $$('#vRaceSeg .seg').forEach(function(b){ b.classList.toggle('on', b.dataset.vrace === S.vRace); });
+
+  var race = V_RACES.filter(function(x){ return x.k === S.vRace; })[0];
+  var t = S.vH * 3600 + S.vM * 60 + S.vS;
+  var ok = t > 0;
+  var vd = ok ? calcVDOT(race.m, t / 60) : NaN;
+
+  $('vdotVal').textContent = ok ? vd.toFixed(1) : '--';
+  $('vdotRef').textContent = ok ? '基于 ' + race.label + ' ' + formatTime(t) + ' 的全力表现' : '请输入比赛成绩';
+  $('vdotWarn').classList.toggle('hidden', !(ok && (vd < 30 || vd > 85)));
+
+  /* 理论等效成绩（并缓存，供「↗ 排策略」跳转） */
+  lastPred = { ok: ok };
+  PRED.forEach(function(p){
+    var el = $('pred-' + p.k), ep = $('pred-' + p.k + '-p');
+    if(ok){
+      var sec = vdotTime(p.m, vd) * 60;
+      lastPred[p.k] = sec;
+      el.textContent = formatTime(sec);
+      ep.textContent = formatTime(sec / (p.m / 1000)) + ' /km';
+    }else{
+      el.textContent = '--'; ep.textContent = '--';
+    }
+  });
+
+  /* 训练配速区间 */
+  function paceOf(f){ return 60000 / vo2ToV(vd * f); }   /* 秒/公里 */
+  ZPace = { ok: ok };
+  ZoneInfo = { ok: ok };
+  if(!ok){
+    ZONES.forEach(function(z){
+      $(z.id + '-pace').textContent = '--';
+      $(z.id + '-reps').textContent = z.id === 'zE' ? '400m ≈ --' : '--';
+    });
+    $('zI-reps').textContent = '单趟 400m -- · 800m -- · 1000m --';
+    $('zR-reps').textContent = '单趟 200m -- · 400m --';
+    $('zM-pace').textContent = '--';
+    $('zM-range').textContent = '巡航 -- – --（±3s）';
+    $('zM-reps').textContent = '400m ≈ --';
+    $('zT-pace').textContent = '--';
+    $('zT-reps').textContent = '400m ≈ --';
+    renderWoSummary();
+    return;
+  }
+
+  /* E：65–78% 区间，核心取 71.5% */
+  var pEfast = paceOf(0.78), pEslow = paceOf(0.65);
+  $('zE-pace').textContent = formatTime(pEfast) + ' – ' + formatTime(pEslow);
+  $('zE-reps').textContent = '400m ≈ ' + formatTime(paceOf(0.715) * 0.4);
+  ZPace.zE = paceOf(0.715);
+
+  /* M：等效全马预测配速（单点）±3s 巡航区间 */
+  var mSec = vdotTime(42195, vd) * 60;
+  var pM = mSec / 42.195;
+  $('zM-pace').textContent = formatTime(pM);
+  $('zM-range').textContent = '巡航 ' + formatTime(pM - 3) + ' – ' + formatTime(pM + 3) + '（±3s）';
+  $('zM-reps').textContent = '400m ≈ ' + formatTime(pM * 0.4);
+  ZPace.zM = pM;
+
+  /* T：86–88% VO₂max，锚点 87%。
+   * 模型说明（对照 V.O2 官方定义）：T 强度 = 83–88% effort，
+   * "could be raced at for almost 1-hour"。在 Daniels & Gilbert 方程中，
+   * 60 分钟全力对应 %VO₂max = 0.888（对任意能力水平恒定），故 86–88% 区间
+   * 天然落在「约一小时比赛强度」附近——无需也不应叠加固定距离（如 15km）钳制：
+   * 对大众跑者 15km 用时可达 90 分钟以上，其配速远慢于阈值。
+   * 该区间是模型近似（"约一小时"），并非对所有跑者精确成立的等式。 */
+  var tFast = paceOf(0.88), tSlow = paceOf(0.86);
+  var pT = (tFast + tSlow) / 2;                         /* 87% 锚点：显示/400m/刷圈全部自洽 */
+  $('zT-pace').textContent = formatTime(tFast) + ' – ' + formatTime(tSlow);
+  $('zT-reps').textContent = '400m ≈ ' + formatTime(pT * 0.4);
+  ZPace.zT = pT;
+
+  /* I：97–100%，单趟取 vVO₂max（100%） */
+  $('zI-pace').textContent = formatTime(paceOf(1.00)) + ' – ' + formatTime(paceOf(0.97));
+  var pI = paceOf(1.0);
+  $('zI-reps').textContent = '单趟 400m ' + formatTime(pI * 0.4) + ' · 800m ' + formatTime(pI * 0.8) + ' · 1000m ' + formatTime(pI);
+  ZPace.zI = pI;
+
+  /* R：105–115%，单趟取 110% */
+  $('zR-pace').textContent = formatTime(paceOf(1.15)) + ' – ' + formatTime(paceOf(1.05));
+  var pR = paceOf(1.10);
+  $('zR-reps').textContent = '单趟 200m ' + formatTime(pR * 0.2, 1) + ' · 400m ' + formatTime(pR * 0.4);
+  ZPace.zR = pR;
+
+  /* VDOT 变化 → 未锁定快照的训练课即时更新（已锁定的保持原值，等待显式更新） */
+  renderWoSummary();
+
+  /* 区间快照（供训练课引用与显示来源） */
+  ZoneInfo = { ok:true, vdot:vd,
+    E:{ slow:paceOf(0.65), fast:paceOf(0.78) }, M:{ v:pM }, T:{ v:pT },
+    I:{ slow:paceOf(0.97), fast:paceOf(1.00) }, R:{ slow:paceOf(1.05), fast:paceOf(1.15) } };
+}
+
+/* ══════════════════ 跨 Tab 联动 ══════════════════ */
+/* 预测成绩 → Tab 3 排策略 */
+function jumpPredToPlan(pk){
+  if(!lastPred.ok || !(lastPred[pk] > 0)){ showToast('请先输入有效的比赛成绩'); return; }
+  var sec = Math.round(lastPred[pk]);
+  S.race = pk;
+  S.gH = Math.floor(sec / 3600);
+  S.gM = Math.floor(sec % 3600 / 60);
+  S.gS = sec % 60;
+  save(); pushTab3(); updateTab3(); switchTab('tab3');
+  showToast('已载入预测成绩，请调节分段策略');
+}
+/* 训练区配速 → Tab 2 刷圈卡表 */
+function jumpZoneToTrack(z){
+  if(!ZPace.ok || !(ZPace[z] > 0)){ showToast('请先输入有效的比赛成绩'); return; }
+  var p = ZPace[z];
+  var zp = splitPace(p);
+  S.pMin = zp.m;
+  S.pSec = zp.s;
+  if(S.mode === 'pace') S.mode = 'time';   /* 配速由输出变为输入，切到「算完赛时间」 */
+  save(); pushTab1(); syncPace(); switchTab('tab2');
+  showToast('已载入 ' + z.charAt(1) + ' 区配速 · 查看 1-8 道卡表');
+}
+
+/* ══════════════════ 输入回填 ══════════════════ */
+function setVal(el, v){ if(document.activeElement === el) return; el.value = v; }
+
+function pushTab1(){
+  setVal($('inDist'), S.distKm > 0 ? trimNum(S.distKm, 4) : '');
+  setVal($('tH'), S.tH); setVal($('tM'), S.tM); setVal($('tS'), S.tS);
+  setVal($('pMin'), S.pMin); setVal($('pSec'), trimNum(S.pSec, 1));
+}
+function pushTab2(){
+  setVal($('pMin2'), S.pMin); setVal($('pSec2'), trimNum(S.pSec, 1));
+}
+function pushTab3(){
+  setVal($('gH'), S.gH); setVal($('gM'), S.gM); setVal($('gS'), S.gS);
+  $('strSlider').value = S.strat;
+}
+function pushTab4(){
+  setVal($('vH'), S.vH); setVal($('vM'), S.vM); setVal($('vS'), S.vS);
+}
+function pushAll(){ pushTab1(); pushTab2(); pushTab3(); pushTab4(); }
+function updateAll(){ updateTab1(); updateTab2(); updateTab3(); updateTab4(); }
+
+/* 配速在 Tab1 / Tab2 间双向联动 */
+function syncPace(){
+  setVal($('pMin'), S.pMin);  setVal($('pSec'), trimNum(S.pSec, 1));
+  setVal($('pMin2'), S.pMin); setVal($('pSec2'), trimNum(S.pSec, 1));
+  updateTab1(); updateTab2();
+}
+
+/* ══════════════════ Toast ══════════════════ */
+var toastTimer = null;
+function showToast(msg){
+  var t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ t.classList.remove('show'); }, 1800);
+}
+
+/* ════════════════════════════════════════════════════════════════════
+ * 结构化训练课编排
+ * ──────────────────────────────────────────────────────────────────
+ * 数据结构（workout v1）：
+ *   简单阶段 phase  = { id, kind:'warmup'|'recovery'|'cooldown',
+ *                       mode:'dist'|'time',            // 长度按距离(km)或时间(分钟)
+ *                       val:Number,                    // 距离 km / 时间 分钟
+ *                       pace:{type:'zone',zone:'E'..'R',pos:0..1}    // 引用 VDOT 区间，pos 0=慢端 1=快端
+ *                          | {type:'manual',sec:秒每公里} | null,    // null = 未设（纯休息/未知）
+ *                       note:'' }
+ *   主训练  mainSet = { id, kind:'main', reps:1..40,
+ *                       rmode:'dist'|'time', rval, rpace,            // 每组跑步段
+ *                       cmode:'none'|'dist'|'time', cval, cpace,     // 组间恢复；'time'+无配速 = 纯休息
+ *                       cLast:false,                                  // 最后一组后是否保留恢复段
+ *                       note:'' }
+ *   workout = { ver:1, name, phases:[...], snapshot:null|{vdot, paces:{E,M,T,I,R:秒每公里}} }
+ * 快照语义：保存方案时固化当时采用的配速与来源 VDOT；此后修改 VDOT 不影响已保存方案，
+ *          仅在训练课视图提供显式「更新训练课配速」操作。
+ * ════════════════════════════════════════════════════════════════════ */
+var WO_KIND = { warmup:'热身', recovery:'恢复', main:'主训练', cooldown:'放松' };
+var WO_ZONES = ['E','M','T','I','R'];
+
+function woId(){ return 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+
+function mkPhase(kind){
+  return { id:woId(), kind:kind, mode:'dist', val:kind === 'recovery' ? 0.4 : 2,
+    pace:{ type:'zone', zone:kind === 'recovery' ? 'E' : 'E', pos:0.5 }, note:'' };
+}
+function mkMain(){
+  return { id:woId(), kind:'main', reps:6,
+    rmode:'dist', rval:0.4, rpace:{ type:'zone', zone:'I', pos:0.5 },
+    cmode:'dist', cval:0.2, cpace:{ type:'zone', zone:'E', pos:0.7 },
+    cLast:false, note:'' };
+}
+function defaultWorkout(){
+  var cd = mkPhase('cooldown');
+  cd.val = 1;   /* 验收示例：2km 热身 + 6×400m + 200m×5 恢复 + 1km 放松 = 6.4km */
+  return { ver:1, name:'示例 · 6×400m 间歇', snapshot:null,
+    phases:[ mkPhase('warmup'), mkMain(), cd ] };
+}
+var W = defaultWorkout();
+
+/** 模板示例（明确标注为模板，载入后可编辑） */
+var WO_TEMPLATES = [
+  { name:'示例 · 6×400m', hint:'2km E + 6×400m I + 200m E ×5 + 1km E',
+    make:function(){ var w = defaultWorkout(); return w; } },
+  { name:'乳酸阈值课', hint:'2km E + 4×1.6km T + 400m E + 1km E',
+    make:function(){ var m = mkMain(); m.reps = 4; m.rmode = 'dist'; m.rval = 1.6; m.rpace = { type:'zone', zone:'T', pos:0.5 };
+      m.cmode = 'dist'; m.cval = 0.4; m.cpace = { type:'zone', zone:'E', pos:0.8 };
+      return { ver:1, name:'乳酸阈值课（模板）', snapshot:null, phases:[ mkPhase('warmup'), m, mkPhase('cooldown') ] }; } },
+  { name:'VO₂max 间歇', hint:'2km E + 5×1km I + 400m E + 2km E',
+    make:function(){ var m = mkMain(); m.reps = 5; m.rmode = 'dist'; m.rval = 1.0; m.rpace = { type:'zone', zone:'I', pos:0.5 };
+      m.cmode = 'dist'; m.cval = 0.4; m.cpace = { type:'zone', zone:'E', pos:0.8 };
+      var c = mkPhase('cooldown'); c.val = 2;
+      return { ver:1, name:'VO₂max 间歇（模板）', snapshot:null, phases:[ mkPhase('warmup'), m, c ] }; } },
+  { name:'马拉松节奏跑', hint:'1km E + 8km M + 1km E',
+    make:function(){ var m = mkMain(); m.reps = 1; m.rmode = 'dist'; m.rval = 8; m.rpace = { type:'zone', zone:'M', pos:0.5 };
+      m.cmode = 'none'; m.cval = 0; m.cLast = false;
+      var wu = mkPhase('warmup'); wu.val = 1;
+      return { ver:1, name:'马拉松节奏跑（模板）', snapshot:null, phases:[ wu, m, mkPhase('cooldown') ] }; } }
+];
+
+/** 训练课消毒：逐阶段逐字段校验，坏阶段丢弃，结构异常整体回退模板 */
+function sanitizeWorkout(d){
+  var w = defaultWorkout();
+  if(!d || typeof d !== 'object') return w;
+  w.name = String(d.name == null ? '' : d.name).slice(0, 40).trim() || w.name;
+  if(Array.isArray(d.phases) && d.phases.length){
+    var out = [];
+    d.phases.slice(0, 30).forEach(function(ph){
+      if(!ph || typeof ph !== 'object') return;
+      var kind = WO_KIND[ph.kind] ? ph.kind : null;
+      if(!kind) return;
+      var base = kind === 'main' ? mkMain() : mkPhase(kind);
+      /* 保留合法阶段 ID：消毒幂等，方案保存→导出→导入不改变阶段身份 */
+      if(typeof ph.id === 'string' && /^w[0-9a-z]{4,}$/i.test(ph.id)) base.id = ph.id;
+      base.note = String(ph.note == null ? '' : ph.note).slice(0, 60);
+      function paceOK(p){
+        return p && ((p.type === 'manual' && isFinite(+p.sec) && +p.sec > 30 && +p.sec < 1500) ||
+                     (p.type === 'zone' && WO_ZONES.indexOf(p.zone) >= 0 && isFinite(+p.pos) && +p.pos >= 0 && +p.pos <= 1));
+      }
+      function numOK(v, lo, hi){ v = Number(v); return (isFinite(v) && v > lo && v <= hi) ? v : null; }
+      /* 配速语义：null=显式未设/纯休息（保留）；合法对象=保留；损坏对象=置 null（未知），
+       * 一律不用默认模板配速顶替用户数据。 */
+      function paceIn(p){
+        if(p === null) return 'null';
+        return paceOK(p) ? 'ok' : 'bad';
+      }
+      if(kind === 'main'){
+        base.reps = clampInt(ph.reps, 1, 40, 6);
+        base.rmode = ph.rmode === 'time' ? 'time' : 'dist';
+        base.rval = numOK(ph.rval, 0, 100) || base.rval;
+        base.rpace = paceIn(ph.rpace) === 'ok' ? JSON.parse(JSON.stringify(ph.rpace)) : null;
+        base.cmode = ['none','dist','time'].indexOf(ph.cmode) >= 0 ? ph.cmode : 'dist';
+        base.cval = numOK(ph.cval, 0, 100) || base.cval;
+        base.cpace = paceIn(ph.cpace) === 'ok' ? JSON.parse(JSON.stringify(ph.cpace)) : null;
+        base.cLast = !!ph.cLast;
+      }else{
+        base.mode = ph.mode === 'time' ? 'time' : 'dist';
+        base.val = numOK(ph.val, 0, 100) || base.val;
+        base.pace = paceIn(ph.pace) === 'ok' ? JSON.parse(JSON.stringify(ph.pace)) : null;
+      }
+      out.push(base);
+    });
+    if(out.length) w.phases = out;
+  }
+  if(d.snapshot && isFinite(+d.snapshot.vdot)){
+    var dv = +(+(+d.snapshot.vdot).toFixed(1));
+    var snapNum = function(v){ v = Number(v); return (isFinite(v) && v > 60 && v < 1500) ? +v.toFixed(1) : null; };
+    if(d.snapshot.zones && typeof d.snapshot.zones === 'object'){
+      /* v2 快照：完整区间边界（或单点） */
+      var zz = {};
+      WO_ZONES.forEach(function(z){
+        var o = d.snapshot.zones[z];
+        if(!o || typeof o !== 'object') return;
+        if(snapNum(o.v) != null) zz[z] = { v:snapNum(o.v) };
+        else if(snapNum(o.slow) != null && snapNum(o.fast) != null) zz[z] = { slow:snapNum(o.slow), fast:snapNum(o.fast) };
+      });
+      if(Object.keys(zz).length) w.snapshot = { vdot:dv, zones:zz };
+    }else if(d.snapshot.paces && typeof d.snapshot.paces === 'object'){
+      /* 旧版单点快照：原样迁移（历史采用值不重算） */
+      var sp = {};
+      WO_ZONES.forEach(function(z){
+        var v = snapNum(d.snapshot.paces[z]);
+        if(v != null) sp[z] = v;
+      });
+      if(Object.keys(sp).length) w.snapshot = { vdot:dv, paces:sp };
+    }
+  }
+  return w;
+}
+
+/** 保存前校验（纯）：返回问题清单，空数组=可保存；不修改任何数据 */
+function workoutDefects(w){
+  var out = [];
+  if(!w || !Array.isArray(w.phases)) return ['训练课结构无效'];
+  w.phases.forEach(function(ph, i){
+    var nm = (WO_KIND[ph.kind] || '阶段') + '(' + (i + 1) + ')';
+    if(ph.kind === 'main'){
+      if(!(ph.reps >= 1 && ph.reps <= 40)) out.push(nm + '：重复次数需 1–40');
+      if(!(isFinite(ph.rval) && ph.rval > 0)) out.push(nm + '：每组长度需大于 0');
+      if(ph.cmode !== 'none' && !(isFinite(ph.cval) && ph.cval > 0)) out.push(nm + '：恢复长度需大于 0');
+    }else{
+      if(!(isFinite(ph.val) && ph.val > 0)) out.push(nm + '：长度需大于 0');
+    }
+  });
+  return out;
+}
+
+/** 区间解析器（纯）：由 ZoneInfo（当前 VDOT）生成 zone→秒/km。
+ * pos=0 慢端 / 0.5 中间 / 1 快端；只有缺失或非法位置才回退 0.5。 */
+function zoneResolverFrom(info){
+  if(!info || !info.ok) return null;
+  return function(zone, pos){
+    var z = info[zone];
+    if(!z) return null;
+    if(typeof z.v === 'number') return { sec:z.v };
+    var p = (isFinite(pos) && pos >= 0 && pos <= 1) ? pos : 0.5;
+    return { sec:z.slow + (z.fast - z.slow) * p };
+  };
+}
+/** 快照解析器：按保存时的完整区间边界＋阶段位置还原实际采用值；
+ * 旧版单点快照(paces)原样迁移为单点区间——保留历史采用值，绝不用当前 VDOT 重算。 */
+function snapshotResolver(snap){
+  if(!snap) return null;
+  if(snap.zones){
+    return zoneResolverFrom({ ok:true,
+      E:snap.zones.E, M:snap.zones.M, T:snap.zones.T, I:snap.zones.I, R:snap.zones.R });
+  }
+  if(snap.paces){
+    return function(zone){
+      return snap.paces[zone] != null ? { sec:snap.paces[zone] } : null;
+    };
+  }
+  return null;
+}
+
+/** 训练课计算（纯函数）。
+ * zres(zone,pos)→{sec:秒/km}|null；null 表示无可用解析器。
+ * 配速三态：ok=已解析；none=显式未设（null）；unresolved=区间引用暂无法解析。
+ * 语义约定：
+ *   距离段无配速 → 距离已知、时间未知；
+ *   时间跑步段无可用配速 → 时间已知、距离未知（unresolved 不算休息）；
+ *   显式纯休息（cmode=time 且 cpace=null）→ 时间已知、距离 0；
+ *   未知值一律 null 并计数，绝不按 0 伪装；所有输出经 safeNum 防 NaN/负数/Infinity。
+ * 多个主训练块的跑量/时间分别累加；独立恢复阶段计入恢复统计。 */
+function computeWorkout(w, zres){
+  var rows = [];
+  var runDist = 0, recDist = 0, recTime = 0, totalTime = 0;
+  var unknownDist = 0, unknownTime = 0, estCount = 0;
+  var mainRunDist = null, mainRunTime = null, mainRunEst = false, hasMain = false;
+
+  function safeNum(v){
+    v = Number(v);
+    return (isFinite(v) && v > 0 && v < 1e7) ? v : null;
+  }
+  function resolve(p){
+    if(p === null || p === undefined) return { st:'none' };
+    if(p.type === 'manual'){
+      var sec = safeNum(p.sec);
+      return sec ? { st:'ok', sec:sec, label:'手动 ' + formatTime(sec) + '/km' } : { st:'none' };
+    }
+    if(!zres) return { st:'unresolved' };
+    var z = zres(p.zone, p.pos);
+    var zs = z && safeNum(z.sec);
+    return zs ? { st:'ok', sec:zs, label:p.zone + ' 区 ' + formatTime(zs) + '/km' } : { st:'unresolved' };
+  }
+  function paceLabelOf(pv){
+    if(pv.st === 'ok') return pv.label;
+    if(pv.st === 'unresolved') return '区间未解析';
+    return '未设配速';
+  }
+  function seg(mode, val, pv){
+    var v = safeNum(val);
+    if(!v) return { dist:null, time:null, est:false };
+    if(mode === 'dist'){
+      return { dist:v, time:pv.st === 'ok' ? v * pv.sec : null, est:false };
+    }
+    return { dist:pv.st === 'ok' ? (v * 60) / pv.sec : null, time:v * 60, est:pv.st === 'ok' };
+  }
+  function pushRow(label, kind, s, pv, extraNote){
+    if(s.est) estCount++;
+    if(s.dist == null) unknownDist++;
+    else runDist += s.dist;
+    if(s.time == null) unknownTime++;
+    else totalTime += s.time;
+    rows.push({ label:label, kind:kind, dist:s.dist, time:s.time,
+      paceSec:pv.st === 'ok' ? pv.sec : null,
+      paceLabel:extraNote || paceLabelOf(pv), est:s.est });
+  }
+
+  (w && Array.isArray(w.phases) ? w.phases : []).forEach(function(ph){
+    if(!ph || !WO_KIND[ph.kind]) return;
+    if(ph.kind === 'main'){
+      hasMain = true;
+      var rp = resolve(ph.rpace);
+      var runRows = [], recRows = [];
+      var mRun = 0, mRunTime = 0, mRunEst = false;
+      var i;
+      for(i = 0; i < ph.reps; i++){
+        var rs = seg(ph.rmode, ph.rval, rp);
+        if(rs.est) { mRunEst = true; }
+        if(rs.dist != null) mRun += rs.dist;
+        if(rs.time != null) mRunTime += rs.time;
+        if(rs.est) estCount++;
+        if(rs.dist == null) unknownDist++;
+        else runDist += rs.dist;
+        if(rs.time == null) unknownTime++;
+        else totalTime += rs.time;
+        runRows.push({ label:'第' + (i + 1) + '组', kind:'run', dist:rs.dist, time:rs.time,
+          paceSec:rp.st === 'ok' ? rp.sec : null, paceLabel:paceLabelOf(rp), est:rs.est });
+      }
+      if(ph.cmode !== 'none'){
+        var cp = resolve(ph.cpace);
+        var recSegs = ph.reps - 1 + (ph.cLast ? 1 : 0);
+        var isRest = (ph.cmode === 'time' && ph.cpace === null);   /* 显式纯休息 */
+        for(i = 0; i < recSegs; i++){
+          if(isRest){
+            var t = safeNum(ph.cval);
+            var rt = t ? t * 60 : null;
+            if(rt == null){ unknownTime++; }
+            else { totalTime += rt; recTime += rt; }
+            recRows.push({ label:'休息' + (i + 1), kind:'rest', dist:0, time:rt,
+              paceSec:null, paceLabel:'纯休息', est:false });
+          }else{
+            var cs = seg(ph.cmode, ph.cval, cp);
+            if(cs.est) estCount++;
+            if(cs.dist == null) unknownDist++;
+            else { runDist += cs.dist; recDist += cs.dist; }
+            if(cs.time == null) unknownTime++;
+            else { totalTime += cs.time; recTime += cs.time; }
+            recRows.push({ label:'恢复' + (i + 1), kind:'rec', dist:cs.dist, time:cs.time,
+              paceSec:cp.st === 'ok' ? cp.sec : null, paceLabel:paceLabelOf(cp), est:cs.est });
+          }
+        }
+      }
+      for(i = 0; i < ph.reps; i++){
+        rows.push(runRows[i]);
+        if(i < recRows.length) rows.push(recRows[i]);
+      }
+      /* 主训练块累加（时间制跑量为预计） */
+      var blockDist = ph.rmode === 'time'
+        ? (rp.st === 'ok' ? ph.reps * (safeNum(ph.rval) * 60) / rp.sec : null)
+        : ph.reps * (safeNum(ph.rval) || 0);
+      mainRunDist = (mainRunDist == null ? 0 : mainRunDist) + (blockDist || 0);
+      if(blockDist == null) mainRunDist = null;
+      mainRunTime = (mainRunTime == null ? 0 : mainRunTime) + mRunTime;
+      if(ph.rmode === 'time' && rp.st === 'ok') mainRunEst = true;
+    }else{
+      var pp = resolve(ph.pace);
+      var s2 = seg(ph.mode, ph.val, pp);
+      var isRecPhase = ph.kind === 'recovery';
+      if(s2.est) estCount++;
+      if(s2.dist == null) unknownDist++;
+      else { runDist += s2.dist; if(isRecPhase) recDist += s2.dist; }
+      if(s2.time == null) unknownTime++;
+      else { totalTime += s2.time; if(isRecPhase) recTime += s2.time; }
+      rows.push({ label:WO_KIND[ph.kind] + (ph.note ? ' · ' + ph.note : ''), kind:ph.kind,
+        dist:s2.dist, time:s2.time, paceSec:pp.st === 'ok' ? pp.sec : null,
+        paceLabel:paceLabelOf(pp), est:s2.est });
+    }
+  });
+  if(!hasMain){ mainRunDist = null; mainRunTime = null; }
+  return { rows:rows, totals:{
+    runDist:runDist, recDist:recDist, recTime:recTime,
+    mainRunDist:mainRunDist, mainRunTime:mainRunTime, mainRunEst:mainRunEst,
+    totalTime:totalTime, unknownDist:unknownDist, unknownTime:unknownTime, estCount:estCount } };
+}
+
+/** 统一总量文案：页面概览、方案摘要、导出图片共用同一份计算与语义 */
+function woTotalsText(t){
+  var notes = [];
+  if(t.unknownDist) notes.push('另有 ' + t.unknownDist + ' 段距离未知');
+  if(t.unknownTime) notes.push('另有 ' + t.unknownTime + ' 段用时未知');
+  if(t.estCount) notes.push('≈ 为按配速推算的预计距离');
+  return {
+    distLabel: t.unknownDist ? '已知距离合计' : '总跑动距离',
+    distVal: t.runDist == null ? '—' : t.runDist.toFixed(2) + 'km',
+    recVal: (t.recDist || 0).toFixed(2) + 'km',
+    mainVal: t.mainRunDist == null ? '—' : t.mainRunDist.toFixed(2) + 'km' + (t.mainRunEst ? '（含预计）' : ''),
+    mainTimeVal: t.mainRunTime == null ? '—' : formatTime(t.mainRunTime),
+    recTimeVal: formatTime(t.recTime || 0),
+    timeLabel: t.unknownTime ? '已知用时合计' : '预计总时长',
+    timeVal: formatTime(t.totalTime || 0),
+    note: notes.join('；'),
+    full: !t.unknownDist && !t.unknownTime
+  };
+}
+
+/* ── 训练课 UI ── */
+/** Tab4 子视图切换：pace = 训练配速，wo = 训练课；进入训练课时按最新 ZoneInfo 重算概览 */
+function setVSub(v){
+  $$('#vSubSeg .seg').forEach(function(b){ b.classList.toggle('on', b.dataset.vsub === v); });
+  $('vPaceView').classList.toggle('hidden', v !== 'pace');
+  $('vWorkView').classList.toggle('hidden', v !== 'wo');
+  if(v === 'wo') renderWoSummary();
+}
+function buildWoTpl(){
+  $('woTpl').innerHTML = WO_TEMPLATES.map(function(t, i){
+    return '<button type="button" class="gpill" data-tpl="' + i + '">'
+      + '<span class="g1">' + esc(t.name) + '</span>'
+      + '<span class="g2">' + esc(t.hint) + '</span></button>';
+  }).join('');
+}
+function paceInputsHTML(p, pi, field){
+  /* field: 'pace'（简单阶段）或 'rpace'/'cpace'（主训练） */
+  var pfx = 'data-pi="' + pi + '" data-pf="' + field + '"';
+  var t = p ? p.type : 'none';
+  var html = '<div class="grid grid-cols-3 gap-1">'
+    + '<button type="button" class="wmini' + (t === 'zone' ? ' on' : '') + '" ' + pfx + ' data-pt="zone">区间</button>'
+    + '<button type="button" class="wmini' + (t === 'manual' ? ' on' : '') + '" ' + pfx + ' data-pt="manual">手动</button>'
+    + '<button type="button" class="wmini' + (t === 'none' ? ' on' : '') + '" ' + pfx + ' data-pt="none">无</button>'
+    + '</div>';
+  if(t === 'zone'){
+    html += '<div class="mt-1.5 grid grid-cols-5 gap-1">'
+      + WO_ZONES.map(function(z){
+          return '<button type="button" class="wmini' + (p.zone === z ? ' on' : '') + '" ' + pfx + ' data-pz="' + z + '">' + z + '</button>';
+        }).join('')
+      + '</div><div class="mt-1 grid grid-cols-3 gap-1">'
+      + [['0','慢端'],['0.5','中间'],['1','快端']].map(function(o){
+          return '<button type="button" class="wmini' + (Math.abs(p.pos - o[0]) < 1e-9 ? ' on' : '') + '" ' + pfx + ' data-pp="' + o[0] + '">' + o[1] + '</button>';
+        }).join('') + '</div>';
+  }else if(t === 'manual'){
+    var sp = splitPace(p.sec);
+    html += '<div class="mt-1.5 flex items-center gap-1">'
+      + '<input class="wnum" type="number" inputmode="numeric" min="0" ' + pfx + ' data-mv="m" value="' + sp.m + '"/>'
+      + '<span class="sep">′</span>'
+      + '<input class="wnum" type="number" inputmode="decimal" step="0.1" min="0" ' + pfx + ' data-mv="s" value="' + trimNum(sp.s, 1) + '"/>'
+      + '<span class="w-8 text-right wlab">/km</span></div>';
+  }else{
+    html += '<div class="mt-1 wlab">未设配速 · 该段用时/距离将记为未知</div>';
+  }
+  return html;
+}
+function lenInputsHTML(mode, val, pi, field){
+  var pfx = 'data-pi="' + pi + '" data-pf="' + field + '"';
+  return '<div class="grid grid-cols-2 gap-1">'
+    + '<button type="button" class="wmini' + (mode === 'dist' ? ' on' : '') + '" ' + pfx + ' data-lm="dist">按距离</button>'
+    + '<button type="button" class="wmini' + (mode === 'time' ? ' on' : '') + '" ' + pfx + ' data-lm="time">按时间</button>'
+    + '</div><div class="mt-1.5 flex items-center gap-1.5">'
+    + '<input class="wnum" type="number" inputmode="decimal" step="0.001" min="0" ' + pfx + ' data-lv="1" value="' + val + '"/>'
+    + '<span class="w-10 text-right wlab">' + (mode === 'dist' ? 'km' : '分钟') + '</span></div>';
+}
+
+function renderWorkout(){
+  var host = $('woList');
+  var html = !W.phases.length
+    ? '<div class="card p-6 text-center text-xs t3">空训练课 · 从「模板示例」开始，或添加阶段</div>'
+    : W.phases.map(function(ph, pi){
+    var isMain = ph.kind === 'main';
+    var head = '<div class="mb-2 flex items-center justify-between">'
+      + '<span class="text-sm font-bold t1">' + WO_KIND[ph.kind] + '</span>'
+      + '<div class="flex gap-1">'
+      + '<button type="button" class="wmini" data-pi="' + pi + '" data-act="up" aria-label="上移">↑</button>'
+      + '<button type="button" class="wmini" data-pi="' + pi + '" data-act="down" aria-label="下移">↓</button>'
+      + '<button type="button" class="wmini" data-pi="' + pi + '" data-act="copy" aria-label="复制">⧉</button>'
+      + '<button type="button" class="wmini" data-pi="' + pi + '" data-act="del" aria-label="删除">✕</button>'
+      + '</div></div>';
+    var body;
+    if(isMain){
+      body = '<div class="grid grid-cols-2 gap-2 mb-2">'
+        + '<div><div class="wlab mb-1">重复次数</div><input class="wnum" type="number" inputmode="numeric" min="1" max="40" data-pi="' + pi + '" data-pf="reps" value="' + ph.reps + '"/></div>'
+        + '<div><div class="wlab mb-1">备注</div><input class="wtext" data-pi="' + pi + '" data-pf="note" value="' + esc(ph.note) + '" placeholder="选填" maxlength="60"/></div>'
+        + '</div>'
+        + '<div class="mb-2"><div class="wlab mb-1">每组跑步段</div>' + lenInputsHTML(ph.rmode, ph.rval, pi, 'rlen') + '<div class="mt-1.5">' + paceInputsHTML(ph.rpace, pi, 'rpace') + '</div></div>'
+        + '<div class="mb-1"><div class="wlab mb-1">组间恢复</div><div class="grid grid-cols-3 gap-1">'
+        + [['none','不设'],['dist','按距离'],['time','按时间']].map(function(o){
+            return '<button type="button" class="wmini' + (ph.cmode === o[0] ? ' on' : '') + '" data-pi="' + pi + '" data-pf="cmode" data-cv="' + o[0] + '">' + o[1] + '</button>';
+          }).join('')
+        + '</div>'
+        + (ph.cmode !== 'none' ? '<div class="mt-1.5">' + lenInputsHTML(ph.cmode === 'time' ? 'time' : 'dist', ph.cval, pi, 'clen')
+            + '<div class="mt-1.5">' + paceInputsHTML(ph.cmode === 'time' ? ph.cpace : ph.cpace, pi, 'cpace')
+            + (ph.cmode === 'time' ? '<div class="mt-1 wlab">选「无」= 纯休息（只计时间，距离 0）</div>' : '') + '</div></div>' : '')
+        + '<div class="mt-1.5 grid grid-cols-2 gap-1">'
+        + [['0','最后组后不恢复'],['1','最后组后保留恢复']].map(function(o){
+            return '<button type="button" class="wmini' + ((!!ph.cLast) === (o[0] === '1') ? ' on' : '') + '" data-pi="' + pi + '" data-pf="clast" data-cv="' + o[0] + '">' + o[1] + '</button>';
+          }).join('') + '</div></div>';
+    }else{
+      body = lenInputsHTML(ph.mode, ph.val, pi, 'len')
+        + '<div class="mt-2"><div class="wlab mb-1">配速</div>' + paceInputsHTML(ph.pace, pi, 'pace') + '</div>'
+        + '<div class="mt-2"><div class="wlab mb-1">备注</div><input class="wtext" data-pi="' + pi + '" data-pf="note" value="' + esc(ph.note) + '" placeholder="选填" maxlength="60"/></div>';
+    }
+    return '<div class="card p-3.5">' + head + body + '</div>';
+  }).join('');
+  host.innerHTML = html;
+  renderWoSummary();
+}
+
+function woActiveResolver(){
+  return W.snapshot ? snapshotResolver(W.snapshot) : zoneResolverFrom(ZoneInfo);
+}
+function renderWoSummary(){
+  /* 快照来源横幅 */
+  var banner = $('woBanner');
+  var curVd = ZoneInfo.ok ? ZoneInfo.vdot : null;
+  if(W.snapshot && curVd != null && Math.abs(W.snapshot.vdot - curVd) > 0.05){
+    banner.classList.remove('hidden');
+    banner.innerHTML = '<div class="flex items-center justify-between gap-2">'
+      + '<span class="text-[11px] t3">配速快照来自 VDOT ' + W.snapshot.vdot + '（当前 ' + (+curVd).toFixed(1) + '），方案未被自动修改</span>'
+      + '<button type="button" id="woRefresh" class="pact">更新训练课配速</button></div>';
+  }else if(!W.snapshot && !ZoneInfo.ok){
+    var hasZone = W.phases.some(function(p){ return (p.pace && p.pace.type === 'zone') || (p.rpace && p.rpace.type === 'zone') || (p.cpace && p.cpace.type === 'zone'); });
+    if(hasZone){
+      banner.classList.remove('hidden');
+      banner.innerHTML = '<span class="text-[11px] t3">区间配速需要先在「训练配速」页输入比赛成绩后才能解析；相关段落按未知处理（非纯休息）。</span>';
+    }else banner.classList.add('hidden');
+  }else banner.classList.add('hidden');
+
+  var src = W.snapshot ? '快照 VDOT ' + W.snapshot.vdot : (ZoneInfo.ok ? '当前 VDOT ' + (+ZoneInfo.vdot).toFixed(1) : '未解析');
+  var c = computeWorkout(W, woActiveResolver());
+  var tt = woTotalsText(c.totals);
+  var note = tt.note ? '<p class="mt-2 text-[10px] twarn">' + esc(tt.note) + '，未按 0 计入总量。</p>' : '';
+  $('woSummary').innerHTML =
+    '<div class="mb-2 flex items-center justify-between"><span class="slab">训练课概览</span>'
+    + '<span class="text-[10px] t3">配速来源：' + esc(src) + '</span></div>'
+    + '<div class="grid grid-cols-2 gap-2">'
+    + '<div class="stat"><span>' + tt.distLabel + '</span><b>' + esc(tt.distVal) + '</b></div>'
+    + '<div class="stat"><span>其中恢复距离</span><b>' + esc(tt.recVal) + '</b></div>'
+    + '<div class="stat"><span>主训练量</span><b>' + esc(tt.mainVal) + '</b></div>'
+    + '<div class="stat"><span>主训练跑步用时</span><b>' + esc(tt.mainTimeVal) + '</b></div>'
+    + '<div class="stat"><span>恢复/休息用时</span><b>' + esc(tt.recTimeVal) + '</b></div>'
+    + '<div class="stat"><span>' + tt.timeLabel + '</span><b>' + esc(tt.timeVal) + '</b></div>'
+    + '</div>' + note;
+
+  var rowsHtml = c.rows.map(function(r){
+    var d = r.dist == null ? '—' : (r.kind === 'rest' ? '0' : (r.est ? '≈' + r.dist.toFixed(2) : r.dist.toFixed(2)));
+    var paceCell;
+    if(r.paceSec) paceCell = formatTime(r.paceSec);
+    else if(r.kind === 'rest') paceCell = '—';
+    else if(r.paceLabel === '区间未解析') paceCell = '<span class="t3">未解析</span>';
+    else paceCell = '<span class="twarn">未设</span>';
+    return '<tr><td><span class="t1">' + esc(r.label) + '</span></td>'
+      + '<td>' + paceCell + '</td>'
+      + '<td>' + d + '</td>'
+      + '<td>' + (r.time == null ? '—' : formatTime(r.time)) + '</td></tr>';
+  }).join('');
+  $('woTable').innerHTML = c.rows.length
+    ? '<table class="tbl"><thead><tr><th>段落</th><th>配速/km</th><th>距离km</th><th>用时</th></tr></thead><tbody>' + rowsHtml + '</tbody></table>'
+    : '<div class="py-6 text-center text-xs t3">暂无阶段 · 点击上方「添加阶段」开始编排</div>';
+}
+
+/** 保存完整区间边界快照（v2）：阶段位置不同 → 各自实际采用值可精确还原。
+ * M/T 为单点；E/I/R 为区间。旧版单点格式由 sanitizeWorkout 兼容保留。 */
+function snapshotCurrentZones(){
+  if(!ZoneInfo.ok) return null;
+  var f = function(v){ return +v.toFixed(1); };
+  return { vdot:+(+ZoneInfo.vdot).toFixed(1), zones:{
+    E:{ slow:f(ZoneInfo.E.slow), fast:f(ZoneInfo.E.fast) },
+    M:{ v:f(ZoneInfo.M.v) }, T:{ v:f(ZoneInfo.T.v) },
+    I:{ slow:f(ZoneInfo.I.slow), fast:f(ZoneInfo.I.fast) },
+    R:{ slow:f(ZoneInfo.R.slow), fast:f(ZoneInfo.R.fast) } } };
+}
+
+/* ════════════════════════════════════════════════════════════════════
+ * 「我的方案」：多方案管理
+ * plan = { id, type:'race'|'track'|'workout', name, fav, createdAt, updatedAt, ver:2, data }
+ *   race  data = { race, gH, gM, gS, strat }
+ *   track data = { lane, tm, pMin, pSec }
+ *   workout data = sanitizeWorkout 的完整结构（含配速快照）
+ * ════════════════════════════════════════════════════════════════════ */
+var PLANS_KEY = 'pacelab.plans.v1';
+var PLANS = [];
+var planFilterNow = 'all';
+var confirmDelId = null, confirmDelTimer = null;
+var lastDeleted = null, undoTimer = null;
+var renameId = null;
+var editLinkId = null;      /* 载入方案后的编辑关联：保存=更新该方案 */
+var woDirty = false;        /* 训练课草稿存在未保存修改 */
+
+var PLAN_TYPE = { race:'比赛方案', track:'刷圈方案', workout:'训练课' };
+
+function sanitizePlan(p){
+  if(!p || typeof p !== 'object') return null;
+  var t = p.type;
+  if(['race','track','workout'].indexOf(t) < 0) return null;
+  var name = String(p.name == null ? '' : p.name).slice(0, 40).trim();
+  var base = {
+    id: (typeof p.id === 'string' && /^pl\w{6,}$/.test(p.id)) ? p.id : uid(),
+    type:t, name:name || ('未命名' + PLAN_TYPE[t]),
+    fav:!!p.fav,
+    createdAt:+p.createdAt > 0 ? +p.createdAt : Date.now(),
+    updatedAt:+p.updatedAt > 0 ? +p.updatedAt : Date.now(),
+    ver:2
+  };
+  var d = p.data || {};
+  if(t === 'race'){
+    base.data = {
+      race:ENUMS.race.indexOf(d.race) >= 0 ? d.race : 'full',
+      gH:clampInt(d.gH, 0, 99, 4), gM:clampInt(d.gM, 0, 59, 0), gS:clampInt(d.gS, 0, 59, 0),
+      strat:(isFinite(+d.strat) && +d.strat >= -5 && +d.strat <= 5) ? Math.round(+d.strat * 2) / 2 : 0
+    };
+  }else if(t === 'track'){
+    base.data = {
+      lane:clampInt(d.lane, 1, 8, 1),
+      tm:ENUMS.tm.indexOf(d.tm) >= 0 ? d.tm : 'laps',
+      pMin:clampInt(d.pMin, 0, 999, 5),
+      pSec:(isFinite(+d.pSec) && +d.pSec >= 0 && +d.pSec < 60) ? +d.pSec : 0,
+      trackBase:(+d.trackBase === 300 || +d.trackBase === 400) ? +d.trackBase : 400
+    };
+  }else{
+    var w = sanitizeWorkout(d);
+    w.name = base.name;
+    base.data = w;
+  }
+  return base;
+}
+
+function loadPlans(){
+  try{
+    var raw = localStorage.getItem(PLANS_KEY);
+    if(raw){
+      var arr = JSON.parse(raw);
+      if(Array.isArray(arr)) PLANS = arr.map(sanitizePlan).filter(Boolean);
+    }
+  }catch(e){}
+}
+function savePlans(){
+  try{ localStorage.setItem(PLANS_KEY, JSON.stringify(PLANS)); return true; }
+  catch(e){ return false; }
+}
+/** 统一持久化：pre = 变更前的 plansSnapshot()；失败回滚内存并提示 */
+function plansSnapshot(){ return JSON.stringify(PLANS); }
+function commitPlans(pre){
+  if(savePlans()) return true;
+  try{ PLANS = JSON.parse(pre); }catch(e){}
+  renderPlans();
+  updateEditHint();
+  showToast('保存失败：本地存储不可用，操作已回滚');
+  return false;
+}
+function updateEditHint(){
+  var p = editLinkId ? findPlan(editLinkId) : null;
+  var el = $('planEditHint');
+  if(p){
+    el.classList.remove('hidden');
+    el.textContent = '正在编辑「' + p.name + '」· 保存=更新该方案 / 另存为=新建';
+  }else el.classList.add('hidden');
+}
+/** 保存当前上下文：asNew=false 时若正编辑同类型方案则原位更新（保留 ID/创建时间） */
+function doSavePlan(asNew){
+  if(S.tab === 'tab1'){ showToast('请先进入 分段策略 / 田径场 / 训练课 页面'); return; }
+  var ctx = currentPlanFromContext();
+  if(ctx.type === 'workout'){
+    var defs = workoutDefects(ctx.data);
+    if(defs.length){
+      showToast('无法保存：' + defs[0] + (defs.length > 1 ? '（共 ' + defs.length + ' 处）' : ''));
+      return;
+    }
+  }
+  var nameInput = $('planName').value.trim().slice(0, 40);
+  var existing = null;
+  if(!asNew && editLinkId){
+    var ep = findPlan(editLinkId);
+    if(ep && ep.type === ctx.type) existing = ep;
+  }
+  if(existing){
+    var nm = nameInput || existing.name;
+    var fresh = sanitizePlan({ type:ctx.type, name:nm, data:ctx.data });
+    if(!fresh){ showToast('保存失败：数据无效'); return; }
+    var pre = plansSnapshot();
+    existing.name = nm;
+    existing.data = fresh.data;
+    if(ctx.type === 'workout') existing.data.name = nm;
+    existing.updatedAt = Date.now();
+    if(!commitPlans(pre)) return;
+    if(ctx.type === 'workout'){ W.name = nm; woDirty = false; renderWoSummary(); }
+    renderPlans();
+    showToast('已更新「' + nm + '」');
+  }else{
+    var plan = sanitizePlan(ctx);
+    if(!plan){ showToast('保存失败：数据无效'); return; }
+    plan.id = uid();
+    if(nameInput) plan.name = nameInput;
+    if(ctx.type === 'workout') plan.data.name = plan.name;
+    var pre2 = plansSnapshot();
+    PLANS.unshift(plan);
+    if(!commitPlans(pre2)) return;
+    if(ctx.type === 'workout'){ W.name = plan.name; woDirty = false; }
+    $('planName').value = '';
+    renderPlans();
+    updateEditHint();
+    showToast('已保存「' + plan.name + '」');
+  }
+}
+
+function planSummary(p){
+  if(p.type === 'race'){
+    var d = p.data, t = d.gH * 3600 + d.gM * 60 + d.gS;
+    return RACES[d.race].label + ' · ' + formatTime(t) + ' · ' + (d.strat === 0 ? '匀速' : (d.strat < 0 ? '负分割 ' : '正分割 ') + (d.strat > 0 ? '+' : '') + d.strat + '%');
+  }
+  if(p.type === 'track'){
+    var d2 = p.data;
+    return (d2.trackBase === 300 ? '300m场' : '400m场') + ' · 第' + d2.lane + '道 · ' + d2.pMin + '′' + d2.pSec + '″/km · ' + (d2.tm === 'laps' ? '整圈卡表' : '距离折算');
+  }
+  var c = computeWorkout(p.data, snapshotResolver(p.data.snapshot) || zoneResolverFrom(ZoneInfo));
+  var tt = woTotalsText(c.totals);
+  return tt.distLabel + ' ' + tt.distVal + ' · ' + tt.timeLabel + ' ' + tt.timeVal
+    + (tt.note ? ' · ' + tt.note : '');
+}
+
+function currentPlanFromContext(){
+  /* 依据当前所处页面自动判定方案类型；名称取输入框 */
+  var name = $('planName').value.trim();
+  if(S.tab === 'tab3'){
+    return { type:'race', name:name, data:{ race:S.race, gH:S.gH, gM:S.gM, gS:S.gS, strat:S.strat } };
+  }
+  if(S.tab === 'tab2'){
+    return { type:'track', name:name, data:{ lane:S.lane, tm:S.tm, pMin:S.pMin, pSec:S.pSec, trackBase:S.trackBase } };
+  }
+  /* tab4（或其余情况且训练课视图可见）→ 训练课 */
+  var w = JSON.parse(JSON.stringify(W));
+  w.name = name || w.name;
+  if(!w.snapshot) w.snapshot = snapshotCurrentZones();   /* 保存时固化采用值与来源 */
+  return { type:'workout', name:name || w.name, data:w };
+}
+
+function applyPlan(p){
+  if(p.type === 'race'){
+    var d = p.data;
+    S.race = d.race; S.gH = d.gH; S.gM = d.gM; S.gS = d.gS; S.strat = d.strat;
+    save(); pushTab3(); updateTab3(); switchTab('tab3');
+  }else if(p.type === 'track'){
+    var d2 = p.data;
+    S.lane = d2.lane; S.tm = d2.tm; S.pMin = d2.pMin; S.pSec = d2.pSec;
+    if(d2.trackBase === 300 || d2.trackBase === 400) S.trackBase = d2.trackBase;
+    var lanesT = getLanes(S.trackBase);
+    if(S.lane > lanesT.length) S.lane = lanesT.length;
+    if(S.mode === 'pace') S.mode = 'time';
+    save(); buildLaneGrid(); pushTab1(); syncPace(); updateTab2(); switchTab('tab2');
+  }else{
+    if(woDirty) showToast('已载入方案，未保存的训练课草稿被替换');
+    W = sanitizeWorkout(p.data);
+    W.snapshot = p.data.snapshot || W.snapshot;
+    woDirty = false;
+    renderWorkout();
+    switchTab('tab4'); setVSub('wo');
+  }
+  editLinkId = p.id;
+  $('planName').value = p.name;
+}
+
+function renderPlans(){
+  $$('#planFilter .fchip').forEach(function(b){ b.classList.toggle('on', b.dataset.pf === planFilterNow); });
+  var list = PLANS.filter(function(p){ return planFilterNow === 'all' || p.type === planFilterNow; })
+    .sort(function(a, b){ return (b.fav - a.fav) || (b.updatedAt - a.updatedAt); });
+  var undoHtml = lastDeleted
+    ? '<div class="card p-2 mb-2 flex items-center justify-between"><span class="text-[11px] t3">已删除「' + esc(lastDeleted.plan.name) + '」</span>'
+      + '<button type="button" id="planUndo" class="pact">撤销</button></div>'
+    : '';
+  if(!list.length){
+    $('planList').innerHTML = undoHtml + '<div class="py-8 text-center text-xs t3">暂无方案 · 在任意计算页点击「保存当前」</div>';
+    return;
+  }
+  $('planList').innerHTML = undoHtml + list.map(function(p){
+    var del = confirmDelId === p.id;
+    return '<div class="pln">'
+      + '<div class="flex items-start justify-between gap-2">'
+      + '<div class="min-w-0 flex-1">'
+      + (renameId === p.id
+        ? '<div class="flex gap-1.5"><input id="renameInput" class="wtext flex-1" maxlength="40" value="' + esc(p.name) + '" aria-label="新名称"/>'
+          + '<button type="button" class="pact" data-plan="' + p.id + '" data-pact="renameok">确定</button></div>'
+        : '<div class="pname">' + (p.fav ? '★ ' : '') + esc(p.name) + '</div>')
+      + '<div class="pmeta">' + PLAN_TYPE[p.type] + ' · ' + esc(planSummary(p)) + '</div>'
+      + '<div class="pmeta">' + new Date(p.updatedAt).toLocaleString() + '</div>'
+      + '</div></div>'
+      + '<div class="mt-2 flex flex-wrap gap-1.5">'
+      + '<button type="button" class="pact" data-plan="' + p.id + '" data-pact="load">载入</button>'
+      + '<button type="button" class="pact" data-plan="' + p.id + '" data-pact="copy">复制</button>'
+      + '<button type="button" class="pact" data-plan="' + p.id + '" data-pact="rename">改名</button>'
+      + '<button type="button" class="pact" data-plan="' + p.id + '" data-pact="fav">' + (p.fav ? '取消★' : '收藏') + '</button>'
+      + '<button type="button" class="pact warn" data-plan="' + p.id + '" data-pact="del">' + (del ? '确认删除？' : '删除') + '</button>'
+      + '</div></div>';
+  }).join('');
+}
+
+function findPlan(id){ return PLANS.filter(function(p){ return p.id === id; })[0]; }
+
+function exportPlans(){
+  if(!PLANS.length){ showToast('暂无可导出的方案'); return; }
+  var payload = { app:'pacelab', ver:2, exportedAt:new Date().toISOString(), appVersion:APP_VER, plans:PLANS };
+  var txt = JSON.stringify(payload);
+  copyText(txt, '方案 JSON 已复制，可粘贴备份');
+  var fname = 'pacelab-plans-' + new Date().toISOString().slice(0, 10) + '.json';
+  /* Android APK：优先原生分享 JSON 文本；桌面浏览器尝试下载 */
+  var plugs = capNative();
+  if(plugs && plugs.Share){
+    plugs.Share.share({ title:fname, text:txt })
+      .then(function(){ showToast('已调起系统分享 JSON'); })
+      .catch(function(err){
+        if(!(err && (err.name === 'AbortError' || /cancel/i.test(String(err.message || err))))) downloadJsonFallback(txt, fname);
+      });
+    return;
+  }
+  downloadJsonFallback(txt, fname);
+}
+function downloadJsonFallback(txt, fname){
+  try{
+    var blob = new Blob([txt], { type:'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = fname;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
+    showToast('已尝试浏览器下载 JSON，请确认下载结果');
+  }catch(e){ showToast('文件下载不可用，JSON 已在剪贴板'); }
+}
+
+/** 导入载荷校验（纯）：{ok:true,arr} 或 {ok:false,error}；仅接受 pacelab 备份且版本已知 */
+function validateImportPayload(obj){
+  var arr = Array.isArray(obj) ? obj : (obj && Array.isArray(obj.plans) ? obj.plans : null);
+  if(!arr) return { ok:false, error:'缺少 plans 数组' };
+  if(!Array.isArray(obj)){
+    if(obj.app !== 'pacelab') return { ok:false, error:'不是配速实验室备份（app=' + String(obj.app) + '）' };
+    if(+obj.ver !== 2) return { ok:false, error:'不支持的备份版本 ver=' + (obj.ver == null ? '缺失' : obj.ver) + '（当前支持 2），现有数据未改动' };
+  }
+  if(arr.length > 200) return { ok:false, error:'方案数 ' + arr.length + ' 超过上限 200，已整体拒绝' };
+  return { ok:true, arr:arr };
+}
+
+/** 导入（合并）：格式/版本/数量严格校验；ID 冲突换新 ID、同名不覆盖；
+ * 未知版本与超量整体拒绝；无效记录跳过并计数，绝不以默认模板冒充恢复。 */
+function importPlansText(txt){
+  if(!txt || !txt.trim()){ showToast('请先粘贴 JSON 或选择文件'); return; }
+  if(txt.length > 262144){ showToast('导入失败：文件过大（>256KB）'); return; }
+  var obj;
+  try{ obj = JSON.parse(txt); }catch(e){ showToast('导入失败：不是有效的 JSON'); return; }
+  var vp = validateImportPayload(obj);
+  if(!vp.ok){ showToast('导入失败：' + vp.error); return; }
+  var arr = vp.arr;
+  var existingIds = {}, existingNames = {};
+  PLANS.forEach(function(p){ existingIds[p.id] = 1; existingNames[p.name] = 1; });
+  var toAdd = [], skipped = 0, badWorkout = 0;
+  arr.forEach(function(raw){
+    var p = sanitizePlan(raw);
+    if(!p){ skipped++; return; }
+    if(p.type === 'workout' && workoutDefects(p.data).length){ skipped++; badWorkout++; return; }
+    if(existingIds[p.id]){ p.id = uid(); p.name = uniqueName(p.name, existingNames); }
+    else if(existingNames[p.name]) p.name = uniqueName(p.name, existingNames);
+    existingIds[p.id] = 1; existingNames[p.name] = 1;
+    p.updatedAt = Date.now();
+    toAdd.push(p);
+  });
+  if(!toAdd.length){
+    showToast('导入 0 个方案：' + skipped + ' 条无效记录被跳过'
+      + (badWorkout ? '（含 ' + badWorkout + ' 条训练课数据不合法）' : '') + '，现有数据未改动');
+    return;
+  }
+  var pre = plansSnapshot();
+  toAdd.forEach(function(p){ PLANS.push(p); });
+  if(!commitPlans(pre)) return;
+  renderPlans();
+  showToast('已合并导入 ' + toAdd.length + ' 个方案' + (skipped ? '，跳过 ' + skipped + ' 条无效记录' : ''));
+}
+function uniqueName(name, taken){
+  if(!taken[name]) return name;
+  var i = 2;
+  while(taken[name + ' ' + i]) i++;
+  return name + ' ' + i;
+}
+
+/* ════════════════════════════════════════════════════════════════════
+ * 图片导出（Canvas 纯离线，固定深色卡面，与界面主题无关）
+ * ════════════════════════════════════════════════════════════════════ */
+var IMG = { pages:[] };
+var IC = { bg:'#0f172a', panel:'#1e293b', line:'#334155', text:'#f8fafc', sub:'#94a3b8', acc:'#34d399' };
+var IC_SANS = '"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif';
+var IC_MONO = 'Consolas,Menlo,monospace';
+
+function mkCanvas(h){
+  var c = document.createElement('canvas');
+  c.width = 720; c.height = h;
+  return c;
+}
+function paginate(items, perPage){
+  var pages = [];
+  for(var i = 0; i < items.length; i += perPage) pages.push(items.slice(i, i + perPage));
+  if(!pages.length) pages.push([]);
+  return pages;
+}
+/** 文本换行/截断（CJK 安全，按字符测量） */
+function cardLines(probe, text, font, maxW, maxLines){
+  probe.font = font;
+  var out = [''];
+  String(text == null ? '' : text).split('').forEach(function(ch){
+    var cur = out[out.length - 1];
+    if(probe.measureText(cur + ch).width > maxW && cur) out.push(ch);
+    else out[out.length - 1] = cur + ch;
+  });
+  if(maxLines && out.length > maxLines){
+    out = out.slice(0, maxLines);
+    out[maxLines - 1] = out[maxLines - 1].slice(0, -1) + '…';
+  }
+  return out;
+}
+/** 动态布局卡片绘制：标题/副标题/主数值/统计/列头/内容/页脚依次推进，
+ * 长名称与备注自动换行或截断；多页重复标题与列头并标注页码。 */
+function paintCard(opts){
+  var CW = 720, PAD = 56, maxW = CW - PAD * 2;
+  var probe = mkCanvas(10).getContext('2d');
+  var fTitle = '700 34px ' + IC_SANS, fSub = '400 22px ' + IC_SANS, fBig = '700 62px ' + IC_MONO;
+  var fLab = '600 20px ' + IC_SANS, fVal = '700 26px ' + IC_MONO;
+  var fRowL = '600 24px ' + IC_SANS, fRowM = '400 20px ' + IC_MONO, fRowR = '700 24px ' + IC_MONO;
+  var tLines = cardLines(probe, opts.title, fTitle, maxW, 2);
+  var sLines = opts.subtitle ? cardLines(probe, opts.subtitle, fSub, maxW, 2) : [];
+  var bigLine = String(opts.big == null ? '' : opts.big);
+  probe.font = fBig;
+  while(probe.measureText(bigLine).width > maxW && bigLine.length > 1) bigLine = bigLine.slice(0, -1);
+  var ROW_H = 52, COL_H = 34, FOOT_H = 92;
+  var fullHeadH = 66 + tLines.length * 44 + sLines.length * 30 + 74 + 96;
+  var compHeadH = 66 + 44;
+  var pages = [];
+  var rowPages = paginate(opts.rows, 11);
+  rowPages.forEach(function(rows, pi){
+    var headH = pi === 0 ? fullHeadH : compHeadH;
+    var h = 24 + headH + COL_H + rows.length * ROW_H + FOOT_H;
+    var c = mkCanvas(h), x = c.getContext('2d');
+    x.fillStyle = IC.bg; x.fillRect(0, 0, CW, h);
+    x.fillStyle = IC.panel; x.fillRect(24, 24, CW - 48, h - 48);
+    x.fillStyle = IC.acc; x.fillRect(24, 24, CW - 48, 6);
+    x.textAlign = 'left';
+    var y = 24 + 52;
+    x.font = '600 20px ' + IC_SANS; x.fillStyle = IC.sub;
+    x.fillText('PACE LAB · 配速实验室 v' + APP_VER, PAD, y);
+    if(pi === 0){
+      x.font = fTitle; x.fillStyle = IC.text;
+      tLines.forEach(function(ln){ y += 44; x.fillText(ln, PAD, y); });
+      x.font = fSub; x.fillStyle = IC.sub;
+      sLines.forEach(function(ln){ y += 30; x.fillText(ln, PAD, y); });
+      y += 74;
+      x.font = fBig; x.fillStyle = IC.acc;
+      x.fillText(bigLine, PAD, y);
+      y += 26;
+      var colW = maxW / 3;
+      opts.stats.forEach(function(s, i2){
+        var sx = PAD + i2 * colW;
+        x.font = fLab; x.fillStyle = IC.sub; x.fillText(s[0], sx, y + 18);
+        x.font = fVal; x.fillStyle = IC.text; x.fillText(s[1], sx, y + 48);
+      });
+      y += 78;
+    }else{
+      x.font = '700 26px ' + IC_SANS; x.fillStyle = IC.text;
+      y += 44; x.fillText(tLines[0], PAD, y);
+    }
+    /* 列头（每页重复） */
+    x.strokeStyle = IC.line; x.lineWidth = 1;
+    x.font = '600 18px ' + IC_SANS; x.fillStyle = IC.sub;
+    x.fillText(opts.colHeads[0], PAD, y + 24);
+    if(opts.colHeads[1]){ x.textAlign = 'center'; x.fillText(opts.colHeads[1], PAD + maxW * 0.52, y + 24); }
+    x.textAlign = 'right'; x.fillText(opts.colHeads[2], PAD + maxW, y + 24);
+    x.textAlign = 'left';
+    y += COL_H;
+    rows.forEach(function(r){
+      x.beginPath(); x.moveTo(PAD, y - 10); x.lineTo(PAD + maxW, y - 10); x.stroke();
+      var lab = cardLines(x, r[0], fRowL, maxW * 0.42, 1)[0];
+      x.font = fRowL; x.fillStyle = IC.text;
+      x.fillText(lab, PAD, y + 20);
+      if(r[1]){ x.font = fRowM; x.fillStyle = IC.sub; x.textAlign = 'center'; x.fillText(r[1], PAD + maxW * 0.52, y + 20); }
+      x.font = fRowR; x.fillStyle = r[3] ? IC.acc : IC.text; x.textAlign = 'right';
+      x.fillText(r[2], PAD + maxW, y + 20);
+      x.textAlign = 'left';
+      y += ROW_H;
+    });
+    x.textAlign = 'center'; x.font = '400 18px ' + IC_SANS; x.fillStyle = IC.sub;
+    x.fillText((rowPages.length > 1 ? '(' + (pi + 1) + '/' + rowPages.length + ')  ' : '') + (opts.footerNote || 'pacelab · 离线生成'), CW / 2, h - 42);
+    pages.push({ canvas:c, name:(opts.name || 'pacelab') + (rowPages.length > 1 ? '-' + (pi + 1) : '') + '.png' });
+  });
+  return pages;
+}
+
+function buildRaceImg(){
+  var D = RACES[S.race].km;
+  var T = S.gH * 3600 + S.gM * 60 + S.gS;
+  if(!(T > 0)){ showToast('请先设定目标完赛时间'); return null; }
+  var r = allocSplits(T, D, S.strat);
+  var fh = halfCum(r, D);
+  var items = r.segs.map(function(g, i){
+    var fin = i === r.segs.length - 1;
+    var half = Math.abs(g.to - D / 2) < 1e-6 && !fin;
+    var lb = fin ? '终点' : (half ? '半程' : kmLabel(g.to) + 'km');
+    return [lb, formatTime(g.pace) + '/km', formatTime(g.cum), fin];
+  });
+  /* 关联编辑中的比赛方案时，卡片使用方案名称 */
+  var ep = editLinkId ? findPlan(editLinkId) : null;
+  var title = (ep && ep.type === 'race' ? ep.name + ' · ' : '') + RACES[S.race].label + ' ' + kmLabel(D) + 'km · ' + bandStratTxt();
+  return paintCard({
+    title:title,
+    subtitle:'目标完赛 ' + S.gH + ':' + String(S.gM).padStart(2, '0') + ':' + String(S.gS).padStart(2, '0'),
+    big:formatTime(T),
+    stats:[['平均配速', formatTime(T / D) + '/km'], ['前半程', formatTime(fh)], ['后半程', formatTime(T - fh)]],
+    colHeads:['计时点', '区间配速', '累计通过'],
+    rows:items,
+    footerNote:'比赛配速卡 · 累计通过时间',
+    name:'pacelab-race'
+  });
+}
+function buildWorkoutImg(){
+  var c = computeWorkout(W, woActiveResolver());
+  var tt = woTotalsText(c.totals);
+  var src = W.snapshot ? 'VDOT ' + W.snapshot.vdot + ' 快照' : (ZoneInfo.ok ? '当前 VDOT ' + (+ZoneInfo.vdot).toFixed(1) : '配速未解析');
+  var items = c.rows.map(function(r){
+    var paceTxt = r.paceSec ? formatTime(r.paceSec) + '/km'
+      : (r.kind === 'rest' ? '休息' : (r.paceLabel === '区间未解析' ? '未解析' : '未设'));
+    var rightTxt = (r.time == null ? '—' : formatTime(r.time)) + ' · ' +
+      (r.dist == null ? '—' : (r.est ? '≈' : '') + r.dist.toFixed(2) + 'km');
+    return [r.label, paceTxt, rightTxt, false];
+  });
+  return paintCard({
+    title:W.name || '未命名训练课',
+    subtitle:'配速来源：' + src + ' · 恢复/休息 ' + tt.recTimeVal,
+    big:tt.distVal,
+    stats:[[tt.distLabel, tt.distVal], ['主训练量', tt.mainVal], [tt.timeLabel, tt.timeVal]],
+    colHeads:['段落', '配速', '用时 · 距离'],
+    rows:items,
+    footerNote:'结构化训练卡' + (tt.note ? ' · ' + tt.note : ''),
+    name:'pacelab-workout'
+  });
+}
+function showImgModal(pages){
+  IMG.pages = pages;
+  $('imgBox').innerHTML = pages.map(function(p){
+    return '<img alt="导出预览" src="' + p.canvas.toDataURL('image/png') + '"/>';
+  }).join('<div class="h-2"></div>');
+  $('imgModal').classList.add('open');
+  try{ history.pushState({ img:1 }, ''); }catch(e){}
+}
+function closeImgModal(manual){
+  if(!$('imgModal').classList.contains('open')) return;
+  $('imgModal').classList.remove('open');
+  if(manual){ try{ history.back(); }catch(e){} }
+}
+/** Capacitor 原生插件探测（Android APK 内可用；浏览器为 null） */
+function capNative(){
+  try{ return (typeof window !== 'undefined' && window.Capacitor && window.Capacitor.Plugins) ? window.Capacitor.Plugins : null; }
+  catch(e){ return null; }
+}
+/** 原生分享文件：files=[{name, base64(无前缀), mime}]；不可用则 reject */
+function nativeShareFiles(files){
+  var plugs = capNative();
+  if(!plugs || !plugs.Share) return Promise.reject(new Error('no-native-share'));
+  return plugs.Share.share({
+    title:'配速实验室',
+    files:files.map(function(f){ return { name:f.name, data:f.base64, type:f.mime }; })
+  });
+}
+function b64Of(canvas){
+  return String(canvas.toDataURL('image/png')).split(',')[1];
+}
+function saveImg(){
+  if(!IMG.pages.length) return;
+  var b64s = [];
+  try{
+    IMG.pages.forEach(function(p){ b64s.push({ name:p.name, base64:b64Of(p.canvas), mime:'image/png' }); });
+  }catch(e){ showToast('图片生成失败'); return; }
+
+  function webShare(){
+    var files = [];
+    try{
+      b64s.forEach(function(f){
+        var bin = atob(f.base64), arr = new Uint8Array(bin.length);
+        for(var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+        files.push(new File([arr], f.name, { type:f.mime }));
+      });
+    }catch(e){ downloadImgFallback(); return; }
+    if(navigator.canShare && navigator.canShare({ files:files })){
+      navigator.share({ files:files, title:'配速实验室' })
+        .then(function(){ showToast('已通过系统分享导出'); })
+        .catch(function(err){
+          if(err && err.name === 'AbortError') return;      /* 用户取消：不算成功，不报错 */
+          downloadImgFallback();
+        });
+    }else downloadImgFallback();
+  }
+  /* Android APK：优先 Capacitor Share 原生通道 */
+  nativeShareFiles(b64s)
+    .then(function(){ showToast('已调起系统分享'); })
+    .catch(function(err){
+      if(err && (err.name === 'AbortError' || err.message === 'cancel' || /cancel/i.test(String(err.message || err)))) return;
+      webShare();
+    });
+}
+function downloadImgFallback(){
+  var n = 0;
+  IMG.pages.forEach(function(p){
+    try{
+      var a = document.createElement('a');
+      a.href = p.canvas.toDataURL('image/png');
+      a.download = p.name;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      n++;
+    }catch(e){}
+  });
+  /* a.download 点击≠保存成功，仅如实报告“已尝试” */
+  showToast(n ? '已尝试浏览器下载（' + n + ' 张），请确认下载结果' : '导出失败：当前环境不支持保存图片');
+}
+
+/* ══════════════════ 事件绑定 ══════════════════ */
+function bindInt(id, after){
+  var el = $(id);
+  el.addEventListener('input', function(){
+    var v = parseInt(el.value, 10);
+    S[id] = (isFinite(v) && v >= 0) ? v : 0;
+    save(); after();
+  });
+}
+function bindPace(el, key){
+  el.addEventListener('input', function(){
+    var v = parseFloat(el.value);
+    S[key] = (isFinite(v) && v >= 0) ? v : 0;
+    /* 若换算页正处于「算配速」（配速为输出），切到「算完赛时间」让配速成为输入 */
+    if(S.mode === 'pace'){
+      S.mode = 'time';
+      pushTab1();
+    }
+    save(); syncPace();
+  });
+}
+
+/* 60 进制失焦自动进位（Bug 2 修复）：
+ * 直接强制赋值 .value（不经 setVal 拦截），失焦瞬间画面 100% 刷新 */
+function bindCarryTrio(hId, mId, sId, after){
+  [mId, sId].forEach(function(id){
+    $(id).addEventListener('blur', function(){
+      if(S[mId] >= 60 || S[sId] >= 60){
+        var t = S[hId] * 3600 + S[mId] * 60 + S[sId];
+        S[hId] = Math.floor(t / 3600);
+        S[mId] = Math.floor(t % 3600 / 60);
+        S[sId] = t % 60;
+        save();
+        $(hId).value = S[hId];
+        $(mId).value = S[mId];
+        $(sId).value = S[sId];
+        after();
+      }
+    });
+  });
+}
+/* 配速秒位进位：#pSec 与 #pSec2 统一绑定 */
+function bindPaceCarry(){
+  if(S.pSec >= 60){
+    var tt = S.pMin * 60 + S.pSec;
+    S.pMin = Math.floor(tt / 60);
+    S.pSec = +((tt % 60).toFixed(1));
+    save();
+    $('pMin').value = S.pMin;  $('pSec').value = trimNum(S.pSec, 1);
+    $('pMin2').value = S.pMin; $('pSec2').value = trimNum(S.pSec, 1);
+    updateTab1(); updateTab2();
+  }
+}
+
+function bind(){
+  /* 所有按钮微震动（捕获阶段委托） */
+  document.addEventListener('click', function(e){
+    if(e.target && e.target.closest && e.target.closest('button')) buzz();
+  }, true);
+
+  /* 安卓物理返回键关闭弹窗（WebView 后退触发 popstate）；Escape 同效 */
+  window.addEventListener('popstate', function(){
+    if($('imgModal').classList.contains('open')){ $('imgModal').classList.remove('open'); return; }
+    if($('plansSheet').classList.contains('open')){ $('plansSheet').classList.remove('open'); return; }
+    closeBand(true);
+  });
+  document.addEventListener('keydown', function(e){
+    if(e.key !== 'Escape') return;
+    if($('imgModal').classList.contains('open')){ closeImgModal(true); return; }
+    if($('plansSheet').classList.contains('open')){ closePlans(true); return; }
+    closeBand();
+  });
+
+  $$('.tab-btn').forEach(function(b){ b.addEventListener('click', function(){ switchTab(b.dataset.tab); }); });
+
+  $('btnTheme').addEventListener('click', toggleTheme);
+
+  $('btnReset').addEventListener('click', function(){
+    S = JSON.parse(JSON.stringify(DEFAULTS));
+    save(); buildLaneGrid(); pushAll(); updateAll(); switchTab(S.tab);
+    showToast('已恢复默认设置'); buzz(20);
+  });
+
+  /* Tab 1 */
+  $$('#modeSeg .seg').forEach(function(b){
+    b.addEventListener('click', function(){
+      if(S.mode === b.dataset.mode) return;
+      commitTriangle();
+      S.mode = b.dataset.mode;
+      save(); pushTab1(); updateTab1();
+    });
+  });
+  $('inDist').addEventListener('input', function(e){
+    var v = parseFloat(e.target.value);
+    S.distKm = (isFinite(v) && v > 0) ? v : 0;
+    save(); updateTab1();
+  });
+  $$('#distChips .chip').forEach(function(c){
+    c.addEventListener('click', function(){
+      S.distKm = parseFloat(c.dataset.km);
+      save();
+      setVal($('inDist'), trimNum(S.distKm, 4));
+      updateTab1();
+    });
+  });
+  bindInt('tH', updateTab1); bindInt('tM', updateTab1); bindInt('tS', updateTab1);
+  bindPace($('pMin'), 'pMin'); bindPace($('pSec'), 'pSec');
+
+  /* Tab 2 */
+  bindPace($('pMin2'), 'pMin'); bindPace($('pSec2'), 'pSec');
+  $$('#trackSpecSeg .seg').forEach(function(b){
+    b.addEventListener('click', function(){
+      var nb = +b.dataset.base;
+      if(nb === S.trackBase) return;
+      S.trackBase = nb;
+      var lanes = getLanes(S.trackBase);
+      if(S.lane > lanes.length) S.lane = lanes.length;   /* 原选 7/8 道 → 回退第 6 道 */
+      save();
+      buildLaneGrid();
+      updateTab2();
+      updateTab1();      /* Tab1 300m 单圈副注联动 */
+    });
+  });
+  $('laneGrid').addEventListener('click', function(e){
+    var b = e.target.closest('.lane-btn');
+    if(!b) return;
+    S.lane = +b.dataset.lane;
+    save(); updateTab2();
+  });
+  $$('#trackSeg .seg').forEach(function(b){
+    b.addEventListener('click', function(){ S.tm = b.dataset.tm; save(); updateTab2(); });
+  });
+
+  /* Tab 3 */
+  $$('#raceSeg .seg').forEach(function(b){
+    b.addEventListener('click', function(){ S.race = b.dataset.race; save(); updateTab3(); });
+  });
+  bindInt('gH', updateTab3); bindInt('gM', updateTab3); bindInt('gS', updateTab3);
+  $('goalChips').addEventListener('click', function(e){
+    var b = e.target.closest('.gpill');
+    if(b) setGoalSeconds(+b.dataset.sec);
+  });
+  $('strSlider').addEventListener('input', function(e){
+    var v = parseFloat(e.target.value);
+    S.strat = isFinite(v) ? v : 0;
+    save(); updateTab3();
+  });
+  $('btnBand').addEventListener('click', openBand);
+  $('bandClose').addEventListener('click', function(){ closeBand(); });
+  $('bandModal').addEventListener('click', function(e){ if(e.target === this) closeBand(); });
+  $('bandCopy').addEventListener('click', copyBand);
+
+  /* Tab 4 */
+  $$('#vRaceSeg .seg').forEach(function(b){
+    b.addEventListener('click', function(){ S.vRace = b.dataset.vrace; save(); updateTab4(); });
+  });
+  bindInt('vH', updateTab4); bindInt('vM', updateTab4); bindInt('vS', updateTab4);
+  $('vChips').addEventListener('click', function(e){
+    var b = e.target.closest('.vpill');
+    if(!b) return;
+    S.vRace = b.dataset.vrace;
+    var sec = +b.dataset.sec;
+    S.vH = Math.floor(sec / 3600);
+    S.vM = Math.floor(sec % 3600 / 60);
+    S.vS = sec % 60;
+    save(); pushTab4(); updateTab4();
+  });
+  $$('.pred-jump').forEach(function(b){
+    b.addEventListener('click', function(){ jumpPredToPlan(b.dataset.pk); });
+  });
+  $$('.zgo').forEach(function(b){
+    b.addEventListener('click', function(){ jumpZoneToTrack(b.dataset.z); });
+  });
+
+  /* 60 进位（失焦时，直接强制刷新输入框） */
+  bindCarryTrio('tH', 'tM', 'tS', updateTab1);
+  bindCarryTrio('gH', 'gM', 'gS', updateTab3);
+  bindCarryTrio('vH', 'vM', 'vS', updateTab4);
+  $('pSec').addEventListener('blur', bindPaceCarry);
+  $('pSec2').addEventListener('blur', bindPaceCarry);
+
+  /* ── 子视图切换（Tab4：训练配速 / 训练课） ── */
+  $$('#vSubSeg .seg').forEach(function(b){
+    b.addEventListener('click', function(){ setVSub(b.dataset.vsub); });
+  });
+
+  /* ── 训练课编辑器 ── */
+  function paceObj(ph, pf){
+    if(pf === 'rpace') return ph.rpace;
+    if(pf === 'cpace') return ph.cpace;
+    return ph.pace;
+  }
+  function setPaceObj(ph, pf, val){
+    if(pf === 'rpace') ph.rpace = val;
+    else if(pf === 'cpace') ph.cpace = val;
+    else ph.pace = val;
+  }
+  $('woTpl').addEventListener('click', function(e){
+    var b = e.target.closest('[data-tpl]');
+    if(!b) return;
+    if(woDirty) showToast('已切换模板，未保存的修改被替换（下次可先「另存为」）');
+    W = WO_TEMPLATES[+b.dataset.tpl].make();
+    woDirty = false;
+    renderWorkout();
+    showToast('已载入模板示例，可自由编辑');
+  });
+  $$('#vWorkView [data-addphase]').forEach(function(b){
+    b.addEventListener('click', function(){
+      var kind = b.dataset.addphase;
+      var insertAt = W.phases.length;
+      if(kind === 'warmup') insertAt = 0;
+      else if(kind === 'recovery'){
+        var lastMain = -1;
+        W.phases.forEach(function(p, i){ if(p.kind === 'main') lastMain = i; });
+        insertAt = lastMain + 1;
+      }
+      W.phases.splice(insertAt, 0, kind === 'main' ? mkMain() : mkPhase(kind));
+      renderWorkout();
+    });
+  });
+  $('woList').addEventListener('click', function(e){
+    var btn = e.target.closest('button');
+    if(!btn) return;
+    woDirty = true;
+    var pi = +btn.dataset.pi;
+    if(isNaN(pi) || !W.phases[pi]) return;
+    var ph = W.phases[pi], pf = btn.dataset.pf, tmp;
+    if(btn.dataset.act){
+      var a = btn.dataset.act;
+      if(a === 'del') W.phases.splice(pi, 1);
+      else if(a === 'copy'){ tmp = JSON.parse(JSON.stringify(ph)); tmp.id = woId(); W.phases.splice(pi + 1, 0, tmp); }
+      else if(a === 'up' && pi > 0){ tmp = W.phases[pi - 1]; W.phases[pi - 1] = ph; W.phases[pi] = tmp; }
+      else if(a === 'down' && pi < W.phases.length - 1){ tmp = W.phases[pi + 1]; W.phases[pi + 1] = ph; W.phases[pi] = tmp; }
+      renderWorkout();
+      return;
+    }
+    if(pf === 'cmode'){ ph.cmode = btn.dataset.cv; if(ph.cmode === 'none') ph.cval = 0; renderWorkout(); return; }
+    if(pf === 'clast'){ ph.cLast = btn.dataset.cv === '1'; renderWorkout(); return; }
+    if(btn.dataset.pt){
+      var nt = btn.dataset.pt;
+      setPaceObj(ph, pf, nt === 'none' ? null : (nt === 'manual' ? { type:'manual', sec:300 } : { type:'zone', zone:'E', pos:0.5 }));
+      renderWorkout();
+      return;
+    }
+    if(btn.dataset.pz){ var pz = paceObj(ph, pf); if(pz) pz.zone = btn.dataset.pz; renderWorkout(); return; }
+    if(btn.dataset.pp){ var pp = paceObj(ph, pf); if(pp) pp.pos = +btn.dataset.pp; renderWorkout(); return; }
+    if(btn.dataset.lm){
+      var lm = btn.dataset.lm, target = pf === 'rlen' ? 'rmode' : (pf === 'clen' ? null : 'mode');
+      if(pf === 'len') ph.mode = lm;
+      else if(pf === 'rlen') ph.rmode = lm;
+      else if(pf === 'clen') ph.cmode = lm;          /* 恢复段长度模式与 cmode 一致 */
+      renderWorkout();
+      return;
+    }
+  });
+  $('woList').addEventListener('input', function(e){
+    var el = e.target;
+    woDirty = true;
+    var pi = +el.dataset.pi;
+    if(isNaN(pi) || !W.phases[pi]) return;
+    var ph = W.phases[pi], pf = el.dataset.pf, v = parseFloat(el.value);
+    if(el.dataset.lv !== undefined){
+      var val = (isFinite(v) && v > 0) ? v : 0;
+      if(pf === 'len') ph.val = val;
+      else if(pf === 'rlen') ph.rval = val;
+      else if(pf === 'clen') ph.cval = val;
+    }else if(el.dataset.mv){
+      var p = paceObj(ph, pf);
+      if(p && p.type === 'manual'){
+        var cur = splitPace(p.sec || 300);
+        if(el.dataset.mv === 'm') p.sec = (isFinite(v) ? v : 0) * 60 + cur.s;
+        else p.sec = cur.m * 60 + (isFinite(v) ? Math.min(59.9, v) : 0);
+      }
+    }else if(pf === 'reps'){
+      ph.reps = clampInt(el.value, 1, 40, 6);
+    }else if(pf === 'note'){
+      ph.note = el.value.slice(0, 60);
+    }
+    renderWoSummary();      /* 只刷新概览与执行表，保留输入焦点 */
+  });
+  $('woBanner').addEventListener('click', function(e){
+    if(!e.target.closest('#woRefresh')) return;
+    var snap = snapshotCurrentZones();
+    if(!snap){ showToast('请先在「训练配速」页输入有效比赛成绩'); return; }
+    W.snapshot = snap;      /* 显式更新：把区间引用重新解析为当前值并固化 */
+    renderWorkout();
+    showToast('训练课配速已按当前 VDOT ' + snap.vdot + ' 更新');
+  });
+  $('woSave').addEventListener('click', function(){ doSavePlan(false); });
+  $('woImg').addEventListener('click', function(){
+    var pages = buildWorkoutImg();
+    if(pages) showImgModal(pages);
+  });
+
+  /* ── 我的方案面板 ── */
+  function openPlans(){
+    renderPlans();
+    updateEditHint();
+    $('plansSheet').classList.add('open');
+    try{ history.pushState({ plans:1 }, ''); }catch(e){}
+  }
+  function closePlans(manual){
+    if(!$('plansSheet').classList.contains('open')) return;
+    $('plansSheet').classList.remove('open');
+    if(manual){ try{ history.back(); }catch(e){} }
+  }
+  $('btnPlans').addEventListener('click', openPlans);
+  $('plansClose').addEventListener('click', function(){ closePlans(true); });
+  $('planFilter').addEventListener('click', function(e){
+    var b = e.target.closest('[data-pf]');
+    if(!b) return;
+    planFilterNow = b.dataset.pf;
+    confirmDelId = null;
+    renderPlans();
+  });
+  $('planSave').addEventListener('click', function(){ doSavePlan(false); });
+  $('planSaveAs').addEventListener('click', function(){ doSavePlan(true); });
+  $('planExport').addEventListener('click', exportPlans);
+  $('planImportBtn').addEventListener('click', function(){ $('planImportBox').classList.toggle('hidden'); });
+  $('planImportGo').addEventListener('click', function(){ importPlansText($('planImportText').value); });
+  $('planImportFileBtn').addEventListener('click', function(){ $('planImportFile').click(); });
+  $('planImportFile').addEventListener('change', function(e){
+    var f = e.target.files && e.target.files[0];
+    if(!f) return;
+    if(f.size > 262144){ showToast('导入失败：文件过大（>256KB）'); e.target.value = ''; return; }
+    var rd = new FileReader();
+    rd.onload = function(){ importPlansText(String(rd.result)); };
+    rd.onerror = function(){ showToast('读取文件失败'); };
+    rd.readAsText(f);
+    e.target.value = '';
+  });
+  $('planList').addEventListener('click', function(e){
+    if(e.target.closest('#planUndo') && lastDeleted){
+      var preU = plansSnapshot();
+      PLANS.splice(Math.min(lastDeleted.index, PLANS.length), 0, lastDeleted.plan);
+      if(!commitPlans(preU)){ lastDeleted = null; return; }
+      lastDeleted = null;
+      renderPlans();
+      showToast('已撤销删除');
+      return;
+    }
+    var btn = e.target.closest('button[data-pact]');
+    if(!btn) return;
+    var p = findPlan(btn.dataset.plan);
+    if(!p) return;
+    var act = btn.dataset.pact;
+    if(act === 'load'){
+      applyPlan(p);
+      updateEditHint();
+      closePlans(true);
+      showToast('已载入「' + p.name + '」');
+    }else if(act === 'copy'){
+      var taken = {};
+      PLANS.forEach(function(x){ taken[x.name] = 1; });
+      var cp = JSON.parse(JSON.stringify(p));
+      cp.id = uid(); cp.name = uniqueName(p.name + ' 副本', taken); cp.updatedAt = Date.now();
+      var preC = plansSnapshot();
+      PLANS.unshift(cp);
+      if(!commitPlans(preC)) return;
+      renderPlans();
+    }else if(act === 'rename'){
+      renameId = p.id;
+      renderPlans();
+    }else if(act === 'renameok'){
+      var v = $('renameInput').value.trim().slice(0, 40);
+      if(v){
+        var preR = plansSnapshot();
+        p.name = v; p.updatedAt = Date.now();
+        if(!commitPlans(preR)){ renameId = null; return; }
+      }
+      renameId = null;
+      renderPlans();
+      updateEditHint();
+    }else if(act === 'fav'){
+      var preF = plansSnapshot();
+      p.fav = !p.fav;
+      p.updatedAt = Date.now();
+      if(!commitPlans(preF)) return;
+      renderPlans();
+    }else if(act === 'del'){
+      if(confirmDelId === p.id){
+        clearTimeout(confirmDelTimer);
+        confirmDelId = null;
+        var preD = plansSnapshot();
+        var idx = PLANS.indexOf(p);
+        PLANS.splice(idx, 1);
+        if(!commitPlans(preD)) return;
+        lastDeleted = { plan:p, index:idx };
+        clearTimeout(undoTimer);
+        undoTimer = setTimeout(function(){ lastDeleted = null; renderPlans(); }, 8000);
+        renderPlans();
+        showToast('已删除（可撤销）');
+      }else{
+        confirmDelId = p.id;
+        clearTimeout(confirmDelTimer);
+        confirmDelTimer = setTimeout(function(){ confirmDelId = null; renderPlans(); }, 3000);
+        renderPlans();
+      }
+    }
+  });
+
+  /* ── 图片导出 ── */
+  $('btnRaceImg').addEventListener('click', function(){
+    var pages = buildRaceImg();
+    if(pages) showImgModal(pages);
+  });
+  $('imgClose').addEventListener('click', function(){ closeImgModal(true); });
+  $('imgModal').addEventListener('click', function(e){ if(e.target === this) closeImgModal(true); });
+  $('imgSave').addEventListener('click', saveImg);
+
+  /* 数字输入聚焦全选 + 回车收起键盘 */
+  $$('.ninp').forEach(function(el){
+    el.addEventListener('focus', function(){ el.select(); });
+    el.addEventListener('keydown', function(e){ if(e.key === 'Enter') el.blur(); });
+  });
+}
+
+/* ══════════════════ 启动 ══════════════════ */
+function init(){
+  load();
+  applyThemeUI();          /* 头部预置脚本已先行应用主题类，这里同步图标 */
+  buildLaneGrid();
+  buildVChips();
+  loadPlans();
+  buildWoTpl();
+  /* 先建立计算所需状态（ZoneInfo 等），再渲染依赖它的视图 */
+  bind();
+  pushAll();
+  updateAll();             /* 生成 ZoneInfo / ZPace / lastPred */
+  renderWorkout();         /* 此时 ZoneInfo 已就绪，首次进入训练课即为正确概览 */
+  renderPlans();
+  $('plansVer').textContent = '配速实验室 v' + APP_VER + ' · 方案数据 v2';
+  switchTab(S.tab || 'tab1');
+}
+
+if(typeof document !== 'undefined'){
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+}
+
+/* 供 Node 环境单元验证使用 */
+if(typeof module !== 'undefined' && module.exports){
+  module.exports = { formatTime: formatTime, splitPace: splitPace, sanitizeState: sanitizeState,
+    calcVDOT: calcVDOT, vo2ToV: vo2ToV, vdotTime: vdotTime, allocSplits: allocSplits, halfCum: halfCum,
+    LANES: LANES, getLanes: getLanes, defaultWorkout: defaultWorkout, sanitizeWorkout: sanitizeWorkout,
+    computeWorkout: computeWorkout, sanitizePlan: sanitizePlan,
+    zoneResolverFrom: zoneResolverFrom, snapshotResolver: snapshotResolver,
+    woTotalsText: woTotalsText, workoutDefects: workoutDefects,
+    validateImportPayload: validateImportPayload };
+}
+
+})();
+</script>
+</body>
+</html>

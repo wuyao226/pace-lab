@@ -1,0 +1,36 @@
+# 依赖
+node_modules/
+
+# build-web.js 生成的 Capacitor web 目录
+web/
+
+# 构建产物
+dist/
+build/
+
+# APK / AAB 走 GitHub Releases，不进仓库
+*.apk
+*.aab
+*.ap_
+*.apk.idsig
+
+# Android 本地产物
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/build.log
+android/app/src/main/assets/public/
+android/app/src/main/assets/capacitor.config.json
+android/app/src/main/assets/capacitor.plugins.json
+android/capacitor-cordova-android-plugins/
+
+# 日志与临时文件
+*.log
+*.tmp
+
+# 编辑器 / 系统
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

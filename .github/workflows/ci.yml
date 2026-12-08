@@ -1,0 +1,24 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # 测试与构建都只依赖 Node 内置模块，无需 npm install
+      - name: Regression tests
+        run: node test/regression.js
+
+      - name: Offline build check
+        run: node build-web.js

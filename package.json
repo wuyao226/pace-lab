@@ -1,0 +1,30 @@
+{
+  "name": "pace-lab",
+  "version": "2.1.0",
+  "private": true,
+  "description": "配速实验室 — 单文件、纯离线的跑步配速 / 田径场刷圈 / 分段策略 / 训练区间计算器",
+  "license": "MIT",
+  "keywords": [
+    "running",
+    "pace-calculator",
+    "running-calculator",
+    "vdot",
+    "track",
+    "offline",
+    "single-file",
+    "capacitor"
+  ],
+  "scripts": {
+    "test": "node test/regression.js",
+    "build": "node build-web.js"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.6.0",
+    "@capacitor/core": "^8.6.0",
+    "@capacitor/share": "^8.0.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.6.0",
+    "tailwindcss": "3.4.17"
+  }
+}
